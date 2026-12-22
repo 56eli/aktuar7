@@ -1,0 +1,223 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[ngerman]{babel}
+\usepackage[margin=2.5cm]{geometry}\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,microtype}
+\usepackage[hidelinks]{hyperref}\usepackage{icomma}
+\newtheorem{satz}{Satz}\newcommand{\E}{\mathbb{E}}
+\emergencystretch=3em\setlength{\parskip}{.45em}\setlength{\parindent}{0pt}
+\title{Reserveklassen, Tailbeginn und Tailende in sicr\\[.3em]\large Was man optimal wählen kann und was nicht}
+\author{}\date{Dezember 2026}
+\begin{document}\maketitle\vspace{-2.5em}
+
+\begin{abstract}\noindent
+Die stochastische Einzelschadenreservierung mit sicr braucht drei Festlegungen: die Reserveklassen, das erste Tailjahr~$s$ (\texttt{start\_of\_tail}) und das letzte
+Zahlungsjahr~$T$ (\texttt{end\_of\_tail}). Wir leiten für jede her, was sie bewirkt, und prüfen das mit künstlichen Beständen, deren wahrer Best Estimate bekannt ist, und mit den Beispieldaten von sicr.
+Ergebnis: \textbf{Die Klassen} ändern die Summe kaum, bestimmen aber, wie viel davon auf die großen Schäden entfällt; für ihre Anzahl gibt es eine Faustformel, für ihre Grenzen ein Rechenverfahren.
+\textbf{Der Tailbeginn} ist unkritisch, solange man ihn nicht zu spät legt. \textbf{Das Tailende} lässt sich aus den Daten nicht optimal bestimmen. Es ist eine Annahme und bewegt den Best Estimate am stärksten.
+\end{abstract}
+
+\section{Antworten in Kürze}
+\begin{enumerate}\setlength{\itemsep}{.25em}
+\item \textbf{Wie viele Klassen?} $K\approx\bigl(\ln^2(q_{95}/q_{5})\cdot n/6\bigr)^{1/3}$. Dabei ist $n$ die mittlere Zahl offener Schäden im Pool je Entwicklungsjahr vor dem Tail, $q_{95}/q_5$ das Verhältnis des 95- zum 5-Prozent-Quantil ihrer Reserven.
+  Das ist eine Obergrenze: Hat die oberste Klasse im Tail weniger als etwa 5 verschiedene Schäden, nimmt man eine Klasse weniger. Für die Beispieldaten gibt die Formel 8 bis 9, nach der Prüfung bleiben 7 (Vignette: 5). Das Optimum ist flach: 6 bis 14 Klassen sind bei dieser Größe praktisch gleich gut, 1 bis 3 sind zu wenig.
+\item \textbf{Welche Grenzen?} Jede Grenze gehört in die Mitte zwischen den mittleren Reserven der beiden Nachbarklassen. \texttt{classes\_optimal()} berechnet das; es ist eine gute Näherung, kein strenges Optimum für sicr. Die übliche Regel \glqq gleiches Reservevolumen je Klasse\grqq\ ist bei großen Beständen genauso gut, bei kleinen etwas schlechter, weil die oberste Klasse zu dünn wird.
+\item \textbf{Wann beginnt der Tail?} Sobald die Zahlung je Reserve nicht mehr deutlich fällt, etwa im 8.\ bis 13.\ Jahr seit Großwerden, spätestens im 17. Der Unterschied dazwischen ist klein. Nach dem 20.\ Jahr wird es ohne Gegenwert unsicherer.
+\item \textbf{Wann endet der Tail?} Das kann man aus den Daten nicht optimal bestimmen, sie liefern nur eine ungefähre Untergrenze. $T=50$ bis 60 ist ein vertretbarer Bereich, der Wert \emph{muss aber fachlich begründet werden} (Lebenserwartung, Pflegedauer, Marktvergleich). In den Beispieldaten spricht mehr für 55 bis 60 als für 50. Danach $T$ konstant halten und $T+10$ und $T+20$ als Sensitivität ausweisen: in den Beispieldaten gegenüber $T=50$ sind das $+6\,\%$ und $+15\,\%$. Nicht in die Nähe der letzten beobachteten Zahlungen legen (Abschnitt~\ref{sec:T}).
+\item \textbf{Und die Sonderschäden?} Ob man sie auch aus den \emph{Pools} nimmt, nicht nur aus dem Bestand, ist eine Abwägung (Abschnitt~\ref{sec:sonder}): Ohne sie ist die Summe meist etwas genauer, aber die größten übrigen Schäden werden unterschätzt. In den Beispieldaten machen fünf Schäden 5,7~Mio.\ aus, mehr als der Schritt von $T=50$ auf 60. Die Wirkung gehört deshalb immer ausgewiesen.
+\end{enumerate}
+Wer nur Zeit für eine Sache hat, sollte sie in $T$ stecken, nicht in die Klassen.
+
+\section{Ausgangslage}
+sicr zieht für jeden Schaden Jahr für Jahr eine Zeile (Zahlung und neue Reserveklasse) aus dem Pool seines Entwicklungsjahrs~$d$ und seiner Klasse~$k$. Ab Jahr $s$ gibt es nur noch einen Pool je Klasse. Zahlungen werden dort mit dem Tailfaktor
+\[ f_T(d)=1-\frac{d-s}{T-s+1},\qquad d=s,\dots,T, \]
+umgerechnet: Beobachtete Zahlungen teilt man durch $f_T(d)$, künftige multipliziert man damit. In der Schreibweise des DAV-Berichts ist $s=M+1$.
+
+Der Bericht der DAV-Arbeitsgruppe (2025) schreibt, die Klasseneinteilung habe sich \glqq oft als die größte Herausforderung bei der Wahl der Parameter\grqq\ erwiesen, und es sei \glqq kein klarer Zusammenhang zwischen der Anzahl der Reserveklassen und dem Best Estimate herstellbar\grqq. Er empfiehlt, in so viele Klassen wie möglich aufzuteilen. Üblich sind dort gleiches
+Reservevolumen je Klasse, $M=15$ oder 16 und $T=50$ oder 60 in Kraftfahrzeug-Haftpflicht. Murphy und McLennan (2006) nehmen zwei Schichten mit 80 und 20\,\% der Schäden.
+
+\textbf{Was heißt optimal?} Die Wahl mit dem kleinsten erwarteten Fehler des Best Estimates. Zwei Fehler sind zu unterscheiden:
+\begin{itemize}\setlength{\itemsep}{0em}
+\item der Fehler der \emph{Summe} über alle Schäden, wichtig für die Bruttoreserve,
+\item der Fehler \emph{je Schaden}, wichtig für Rückversicherung, Anfalljahre und die großen Schäden.
+\end{itemize}
+
+\textbf{Wie wir prüfen.} sicr mit 50 Einstellungen und Hunderten Beständen zu simulieren wäre langsam. Der Erwartungswert der Schadenzahlungen lässt sich aber rekursiv exakt berechnen, in Millisekunden (\texttt{sicr\_be()}). Auf den Beispieldaten stimmt er je Schaden mit
+\texttt{sicr(exact = TRUE)} aus aktuar3 überein und liegt im Zufallsbereich der Simulation mit sicr~1.1.1. Er steht zunächst im Preisniveau des Indexjahrs; für die Beträge von sicr multipliziert man mit dem Indexfaktor des letzten Kalenderjahrs (\texttt{Transition\_factor}, hier 1,059; Argument \texttt{level} von \texttt{be\_per\_claim()}). Damit rechnen wir auf
+\begin{itemize}\setlength{\itemsep}{0em}
+\item \textbf{künstlichen Beständen} mit bekannter Wahrheit, deren Größe, Reserven und Zahlungsquoten den Beispieldaten nachgebildet sind (rund 590 offene Schäden, auch halb, doppelt und viermal so groß),
+\item \textbf{den Beispieldaten}, mit Bootstrap über ganze Schäden und einem Rückvergleich ohne Zukunftswissen.
+\end{itemize}
+Alle Zahlen sind brutto, ohne Renten und Spätschäden. Die fünf Sonderschäden der Vignette sind aus dem aktuellen Bestand \emph{und} aus den Pools herausgenommen. Die Vignette lässt sie in den Pools; dann liegt der Best Estimate mit ihren Parametern bei 87,9 statt 82,2~Mio. Nur im Rückvergleich bleiben sie überall drin, weil man sie an den früheren Stichtagen noch nicht als Sonderschäden kannte.
+
+\section{Reserveklassen}
+\subsection{Warum die Summe kaum von den Klassen abhängt}
+\begin{satz}[Summe]\label{s:summe} Im Pool eines Entwicklungsjahrs liegen $n$ Schäden, davon $n_k$ in Klasse $k$ mit mittlerer Zahlung $\bar z_k$; im Bestand sind es $N$ und $N_k$. Die geschätzte Zahlung des nächsten Jahres ist
+\[ \sum_k N_k\,\bar z_k \;=\; N\bar z+N\sum_k\Bigl(\frac{N_k}{N}-\frac{n_k}{n}\Bigr)\bar z_k .\]
+Haben Bestand und Pool dieselbe Zusammensetzung, ist sie für \emph{jede} Klasseneinteilung gleich $N\bar z$.\end{satz}
+\begin{proof} $\sum_k (n_k/n)\,\bar z_k=\bar z$ ist der Mittelwert des ganzen Pools. Addieren und Abziehen gibt die Formel.\end{proof}
+Klassen korrigieren in der Summe also nur, dass der heutige Bestand anders zusammengesetzt ist als die Vergangenheit. Das gilt exakt für ein Jahr und näherungsweise für die ganze Abwicklung. Es erklärt die Beobachtung der DAV-Arbeitsgruppe:
+Man sieht am Best Estimate nicht, ob die Klassen gut sind. \emph{Eine Sensitivitätsanalyse der Bruttosumme ist deshalb kein geeignetes Mittel, um Klassen auszuwählen.}
+
+Je Schaden ist das anders. Mit nur einer Klasse bekommt jeder Schaden denselben Wert, große werden stark unterschätzt und kleine überschätzt.
+
+\subsection{Die besten Grenzen bei gegebener Anzahl}
+Der wahre Best Estimate sei proportional zur Reserve $R$. Innerhalb der Klasse $k$ bekommen alle Schäden den Wert einer mittleren Reserve $m_k$. Wir messen den Fehler einer Einteilung mit
+\begin{equation} D=\sum_k\sum_{R_i\in k} w(R_i)\,(R_i-m_k)^2,\qquad w(R)=R^{-2\lambda}.\label{eq:D}\end{equation}
+$\lambda=0$ misst absolute Fehler, dann zählen fast nur die größten Schäden. $\lambda=1$ misst relative Fehler, dann zählt der kleinste so viel wie der größte. Wir nehmen $\lambda=\tfrac12$ als Mittelweg. Für $m_k$ setzen wir das mit $w$ gewichtete Klassenmittel ein.
+
+\begin{satz}[Grenzen]\label{s:grenzen} In der Einteilung mit dem kleinsten $D$ liegt jede Grenze in der Mitte zwischen den (mit $w$ gewichteten) mittleren Reserven der Nachbarklassen: $b_k=\tfrac12(m_k+m_{k+1})$. Bei vielen Klassen und Reserven mit Dichte $f$ liegen die Grenzen mit einer Dichte proportional zu $(w f)^{1/3}$.\end{satz}
+\begin{proof} Ein Schaden mit Reserve $b$ auf der Grenze muss in beiden Klassen denselben Fehler haben, sonst würde man ihn verschieben: $w(b)(b-m_k)^2=w(b)(b-m_{k+1})^2$, also $b=\tfrac12(m_k+m_{k+1})$. Der zweite Teil ist das Ergebnis von Panter und Dite (1951) mit Gewicht $w$.\end{proof}
+Das ist die Bedingung von Lloyd (1982). Sie ist notwendig, reicht aber nicht, weil es mehrere solche Einteilungen geben kann. Die mit dem kleinsten $D$ findet man durch dynamische Programmierung (Fisher 1958). \texttt{classes\_optimal()} macht das in Sekundenbruchteilen, auf einem feinen Raster der Reserven und mit mindestens 20 Poolzeilen je Klasse.
+
+\textbf{Einschränkung.} Ein Pool von sicr verwendet das \emph{ungewichtete} Mittel seiner Klasse. Beide Mittel stimmen nur für $\lambda=0$ überein. Für $\lambda=\tfrac12$ ist die Einteilung deshalb nicht streng optimal: Setzt man in $D$ das ungewichtete Mittel ein, gibt es Grenzen mit deutlich kleinerem $D$. Besser sind sie trotzdem nicht. In 150 künstlichen Beständen (Größe wie Beispieldaten) ist der Fehler je Schaden mit den Grenzen aus \texttt{classes\_optimal()} bei 3, 4 und 6 Klassen um 5,9, 3,0 und 1,5 Prozentpunkte kleiner und bei 9 Klassen gleich (\texttt{analyse/kriterium.R}). Wir bleiben deshalb dabei und nennen die Einteilung im Folgenden kurz \glqq optimal\grqq.
+
+Die Regel \glqq gleiches Reservevolumen\grqq\ setzt die Grenzen dagegen mit einer Dichte proportional zu $R f$. Sie trennt kleine Reserven kaum. Tabelle~\ref{tab:grenzen} zeigt das: Bei sieben Klassen landen in den Beispieldaten alle Reserven unter 153~Tsd.\ in einer Klasse, die optimale Einteilung zieht dort zwei Grenzen.
+
+\begin{table}[h]\centering\small\caption{Untergrenzen von 7 Klassen, Beispieldaten ohne Sonderschäden (Tsd.\ Euro)}\label{tab:grenzen}
+\begin{tabular}{lrrrrrrr}\toprule & 1 & 2 & 3 & 4 & 5 & 6 & 7\\\midrule
+gleiches Volumen & 0 & 153 & 270 & 380 & 535 & 868 & 1\,594\\ optimal ($\lambda=\tfrac12$) & 0 & 22 & 84 & 200 & 373 & 699 & 1\,436\\\bottomrule\end{tabular}\end{table}
+
+\subsection{Die beste Anzahl}
+Mehr Klassen machen die Schäden je Klasse ähnlicher, aber die Pools kleiner.
+\begin{satz}[Anzahl]\label{s:anzahl} Die Reserven seien im Logarithmus gleichverteilt über eine Spanne $A=\ln(R_{\max}/R_{\min})$, die Klassen im Logarithmus gleich breit. Im Pool liegen $n$ Schäden, deren künftige Zahlungen bei gegebener Reserve mit Variationskoeffizient $c$ streuen. Dann ist der mittlere quadratische relative Fehler je Schaden näherungsweise
+\[ \frac{A^2}{12K^2}+\frac{K c^2}{n},\qquad\text{minimal für}\qquad K^*=\Bigl(\frac{A^2\,n}{6\,c^2}\Bigr)^{1/3}.\]\end{satz}
+\begin{proof} In einer Klasse der logarithmischen Breite $A/K$ hat $\ln R$ die Varianz $(A/K)^2/12$; für nicht zu breite Klassen ist das die relative Varianz von $R$. Jede Klasse hat $n/K$ Schäden, der Schätzfehler ihres Mittelwerts ist $c^2K/n$. Ableiten nach $K$ gibt $K^*$.\end{proof}
+Die Voraussetzungen sind grob: Jahre werden verkettet, Schäden stehen mehrfach im Pool. Wir verwenden den Satz deshalb nur als Faustformel mit $c=1$ und prüfen sie. Wichtig ist die Form: \textbf{Achtmal so viele Schäden erlauben doppelt so viele Klassen.}
+
+\begin{figure}[h]\centering\includegraphics{abb/abb1.pdf}
+\caption{Simulation: Fehler (RMSE; rechts Summe der absoluten Fehler je Schaden) bei optimalen Grenzen. $s=17$ und $T=50$ sind hier die richtigen Werte.}\label{fig:K}\end{figure}
+
+Abbildung~\ref{fig:K} passt zu allen drei Sätzen:
+\begin{itemize}\setlength{\itemsep}{0em}
+\item Die \textbf{Summe} hängt kaum an $K$ (links). Nur beim kleinsten Bestand schaden sehr viele Klassen.
+\item Die \textbf{größten 10\,\% der Schäden} werden mit einer Klasse um 64\,\% unterschätzt, mit 3 Klassen noch um 26 bis 30\,\%, mit 6 um etwa 11 bis 14\,\% und mit 10 um 3 bis 9\,\%.
+\item Die \textbf{Verteilung auf die Schäden} ist am besten bei $K\approx10$ / 10 bis 14 / 14 bis 20 / ab 20 für die vier Bestandsgrößen. Die Faustformel gibt im Mittel 7 / 9 / 12 für die ersten drei. Sie liegt etwas niedrig, kostet dadurch aber höchstens etwa ein Zehntel mehr Fehler.
+\end{itemize}
+
+\textbf{Grenzen oder Anzahl?} Bei gleicher Anzahl von 6 Klassen macht die optimale Einteilung den Fehler je Schaden bei kleinen Beständen von 36 auf 31\,\% und bei Beständen wie den Beispieldaten von 29 auf 27\,\% kleiner; bei größeren ist sie gleichauf mit gleichem Volumen. Zusammen mit der Faustformel sinkt er gegenüber 6 Volumenklassen je nach Wahrheit im Tail und Größe um 4 bis 7 Prozentpunkte (Standardfehler 0,4 bis 1,7). Die Summe wird dadurch nicht messbar genauer.
+
+\textbf{Leere Pools} behandelt sicr als \glqq keine Zahlung, Klasse bleibt\grqq. Das klingt gefährlich, war in der Simulation aber harmlos, solange nicht mehr als etwa 10\,\% der Pools leer sind. Leere Pools mit Nachbarjahren zu füllen half nicht und schadete bei kleinen Beständen.
+
+\subsection{Beispieldaten}
+Hier ist $n=205$ und $q_{95}/q_5=70$, also $K^*=8,5$. Streuen die Zahlungen stärker ($c=1,5$ oder $2$), sind es 6,5 oder 5,4. Die Vignette liegt mit 5 Klassen am unteren Rand.
+
+Die Formel sieht aber nicht, wie dünn die oberste Klasse im Tail wird. Tabelle~\ref{tab:oben} zählt nach. Mit 9 Klassen wäre ihr Tailpool ab $s=13$ leer, und sicr würde für die größten Schäden dort nichts mehr zahlen. Verlangt man mindestens 5 verschiedene Schäden, bleiben 7 Klassen, und der Tail muss dann im Jahr 10 bis 13 beginnen statt im 17.
+
+\begin{table}[h]\centering\small\caption{Verschiedene Schäden im Tailpool der obersten Klasse, Beispieldaten ohne Sonderschäden, $T=50$}\label{tab:oben}
+\begin{tabular}{lrrrrr}\toprule Anzahl der Klassen & 5 & 6 & 7 & 8 & 9\\\midrule
+$s=10$ & 14 & 7 & 7 & 4 & 1\\ $s=13$ & 12 & 6 & 6 & 4 & 0\\ $s=17$ & 5 & 2 & 2 & 1 & 0\\\bottomrule\end{tabular}\end{table}
+
+Mit den 7 Klassen, gerundet auf \texttt{c(1, 20001, 80001, 200001, 370001, 700001, 1440001)}, bleibt der Best Estimate bei sonst gleichen Parametern bei 82,1 nach 82,2~Mio.\ (Bootstrap-Fehler der Differenz 1,3~Mio.). Auch die größten 10\,\% der Schäden bekommen mit 27,1~Mio.\ gleich viel. Gegenüber den 5 Klassen der Vignette ändert sich in diesem Bestand also praktisch nichts; der Vorteil zeigt sich nur in der Simulation.
+
+Im \textbf{Rückvergleich} (Stichtage 2003 bis 2018, Zahlungen der nächsten fünf Jahre) werden die größten 10\,\% der Schäden mit einer Klasse um 56\,\% unterschätzt. Ab drei Klassen liegen sie je nach Einteilung zwischen 15\,\% zu niedrig und 18\,\% zu hoch. Die \textbf{Summe} wird in jeder Variante überschätzt: mit einer Klasse um 6\,\%, ab vier Klassen um 10 bis 14\,\%. Mehr Klassen machen die Summe hier also nicht genauer. Den Fehler je Schaden messen wir mit dem quadratischen Fehler (RMSE). Der absolute Fehler taugt dafür nicht, weil er den Median belohnt und viele Schäden wenig zahlen: Die Prognose null für jeden Schaden schneidet mit 101\,\% kaum schlechter ab als alle Einstellungen (97 bis 113\,\%). Der quadratische Fehler ist mit 6 bis 9 optimalen Klassen am kleinsten (11,2 bis 11,4 gegen 12,1~Mio.\ mit einer Klasse und 14,3~Mio.\ bei Prognose null), die Unterschiede ab 3 Klassen sind aber gering. Die 16 Stichtage überlappen sich; mehr als die grobe Richtung lässt sich daraus nicht ablesen.
+
+\section{Tailbeginn}\label{sec:s}
+Vor dem Tail hat jedes Jahr eigene Pools, im Tail teilen sich alle Jahre einen. Früher beginnen heißt mehr Daten je Pool, aber auch, Jahre mit unterschiedlichem Verhalten zu mischen.
+\begin{satz}[Eigener Pool oder Tailpool]\label{s:s} Eine Klasse hat im Jahr $d$ einen Pool mit $n_d$ Zahlungen (Variationskoeffizient $c$), der Tailpool hat $n_T$. Weicht die wahre mittlere Zahlung des Jahres um den Anteil $\delta$ vom Tailniveau ab, ist der eigene Pool genau dann besser, wenn
+\[ \delta^2>c^2\Bigl(\frac1{n_d}-\frac1{n_T}\Bigr),\qquad\text{für großes }n_T\text{ also}\qquad|\delta|>\frac{c}{\sqrt{n_d}} .\]\end{satz}
+\begin{proof} Relativ zur mittleren Zahlung ist der quadratische Fehler des eigenen Pools $c^2/n_d$, der des Tailpools $\delta^2+c^2/n_T$.\end{proof}
+Eigene Pools lohnen sich also nur, solange das Jahr sich stärker vom Tail unterscheidet, als der Zufall im kleinen Pool ausmacht. Jahreszahlungen streuen stark, die Schwelle liegt daher hoch: In den Jahren 5 bis 9 stehen in der obersten der 7 Klassen nur 5 bis 9 Zeilen.
+
+\texttt{start\_of\_tail\_table()} prüft das je Klasse und fasst die Klassen quadratisch zusammen, gewichtet mit dem Reservevolumen. So heben sich entgegengesetzte Abweichungen nicht auf. Der Tailpool enthält das Jahr $d$ selbst mit; mit $n_S$ Zahlungen aus den späteren Jahren lautet die Bedingung dann $\delta^2>c^2(1/n_d+1/n_S)$, für großes $n_S$ dieselbe wie im Satz. Die beobachtete Abweichung $\hat\delta$ enthält außerdem selbst Zufall, im Quadrat im Mittel noch einmal $c^2(1/n_d+1/n_S)$. Die Schwelle ist deshalb $\hat\delta^2>2c^2(1/n_d+1/n_S)$. Ein Tailbeginn besteht die Prüfung (\texttt{tail\_ok}), wenn die Abweichung in diesem Jahr und in der Summe der Quadrate ab diesem Jahr darunter bleibt.
+In den Beispieldaten ist die Abweichung im Jahr~5 35\,\% (Schwelle 33\,\%) und im Jahr~7 47\,\% (36\,\%); ab Jahr~8 bestehen alle Jahre. Das passt zum Bereich 8 bis 13.
+
+Die Prüfung ist grob: In künstlichen Beständen dieser Größe besteht ein Beginn in den Jahren 12 bis 16, in denen die Zahlung je Reserve wirklich stabil ist, nur in rund 60\,\% der Fälle, bei vierfacher Größe in rund 80\,\% (\texttt{analyse/tailpruefung.R}). Sie eignet sich zur Kontrolle eines gewählten $s$, nicht zur automatischen Wahl. Abbildung~\ref{fig:quote} zeigt, dass die Zahlung je Reserve bis etwa zum 12.\ Jahr fällt und danach ungefähr gleich bleibt. Das ist die natürliche Stelle für den Übergang.
+
+\begin{figure}[h]\centering\includegraphics{abb/abb3.pdf}
+\caption{Beispieldaten 1990 bis 2023: Zahlung eines Jahres in Prozent der Eingangsreserve, mit 95-\%-Intervall (Bootstrap über ganze Schäden). Gestrichelt: Verlauf, den $s=17$ und $T=50$ unterstellen.}\label{fig:quote}\end{figure}
+
+\begin{table}[h]\centering\small\caption{Fehler je Schaden (Summe der absoluten Fehler in \% des Best Estimates) nach Tailbeginn, Bestand wie Beispieldaten, $T=50$}\label{tab:s}
+\begin{tabular}{lrrrrr}\toprule Wahrheit im Tail & $s=8$ & $s=10$ & $s=13$ & $s=17$ & $s=25$\\\midrule
+linear bis Jahr 50 & 20,3 & 20,8 & 21,7 & 23,0 & 23,6\\ steigende Sterblichkeit & 22,8 & 23,4 & 24,2 & 25,8 & 30,5\\ Dauerzahlung & 38,1 & 37,6 & 35,9 & 35,1 & 34,0\\\bottomrule\end{tabular}\end{table}
+
+In der Simulation (Tabelle~\ref{tab:s}) ist ein früher Beginn um 2 bis 3 Prozentpunkte besser, wenn die Zahlungen im Tail wirklich auslaufen. Laufen sie unvermindert weiter, ist er um etwa 3 Punkte schlechter, weil die lineare Abnahme dann früher einsetzt. Beides ist wenig gegen den Einfluss von $T$. Mit $s=25$ gibt es bei steigender Sterblichkeit einzelne Bestände mit großen Ausreißern (Fehler der Summe 50 statt 19\,\%).
+In den Beispieldaten liegt der Best Estimate für $s=7$ bis 35 zwischen 78 und 89~Mio., bei einem Bootstrap-Fehler von 6 bis 10~Mio.; am kleinsten ist der bei $s=7$ bis 9. Auch im Rückvergleich ist $s=6$ bis 10 am besten (RMSE), aber nur knapp.
+
+Wir haben auch einen statistischen Test gebaut, der $s$ automatisch wählt. Er war nicht besser als ein festes $s$ und ist deshalb nicht Teil der Empfehlung.
+
+\section{Tailende}\label{sec:T}
+\subsection{Was \texorpdfstring{$T$}{T} bewirkt}
+\begin{satz}[Tailwert]\label{s:T} Sinkt die Restreserve im Tail je Jahr im Mittel auf den Anteil $\kappa<1$ (Inflation eingerechnet) und sind Zahlungen proportional zur Reserve, ist der Wert aller Tailzahlungen das $A_T$-Fache der ersten, mit $N=T-s+1$ und
+\[ A_T=\sum_{j=0}^{N-1}\Bigl(1-\frac jN\Bigr)\kappa^j=\frac1{1-\kappa}-\frac{\kappa\,(1-\kappa^N)}{N(1-\kappa)^2}\;<\;\frac{1}{1-\kappa}.\]\end{satz}
+\begin{proof} Geometrische Reihe und ihre Ableitung nach $\kappa$.\end{proof}
+In den Beispieldaten ist $\kappa=0,934$ ohne und $0,962$ mit 3\,\% Inflation. Damit ist $A_{50}=12,0$, $A_{60}=13,9$, $A_{70}=15,5$ und $A_{100}=18,7$ bei einer Obergrenze von 26. Der Tailwert reagiert also noch weit jenseits von $T=50$. Je höher die Inflation und je zäher Schäden schließen, desto stärker.
+
+\textbf{$T$ zu nah an den Beobachtungen ist instabil.} sicr teilt beobachtete Zahlungen durch $f_T(d)$. Im Jahr $d=T$ ist das $1/N$: Bei $s=17$, $T=50$ zählt eine Zahlung im 50.\ Jahr 34-fach, bei $T=60$ keine mehr als gut 6-fach (Pools bis Jahr~54). Deshalb steigt der Best Estimate \emph{nicht} immer mit $T$.
+In den Beispieldaten springt er von 76 ($T=38$) auf 92 ($T=40$) und zurück auf 80~Mio.\ ($T=45$), und bei $T=40$ verdoppelt sich der Bootstrap-Fehler auf 17~Mio.
+Außerdem bekommen Schäden im Jahr $T$ oder später den Best Estimate null. $T$ muss also über dem Entwicklungsjahr des ältesten offenen Schadens liegen; in den Beispieldaten ist das Jahr~53, allerdings bei einem Schaden aus der Zeit vor 1989, den sicr nicht projiziert.
+
+Die naheliegende Abhilfe, Summe der Zahlungen durch Summe der Tailfaktoren zu teilen, haben wir geprüft und verworfen: Sie dämpft Ausreißer bei kleinem $T$, unterschätzt aber stärker und war insgesamt nicht besser.
+
+\begin{figure}[h]\centering\includegraphics{abb/abb2.pdf}
+\caption{Beispieldaten: Best Estimate bei Änderung je eines Parameters, sonst Vignette (Band: $\pm1$ Bootstrap-Standardfehler; links Klassen mit gleichem Volumen).}\label{fig:sens}\end{figure}
+
+\subsection{Was die Daten über \texorpdfstring{$T$}{T} sagen}
+Nimmt die Zahlung je Reserve linear ab, erreicht sie im Jahr $T+1$ null. Man kann also eine Gerade durch die Quoten legen und ihre Nullstelle suchen (\texttt{end\_of\_tail\_evidence()}). In den Beispieldaten fällt die Gerade ab $s=17$ kaum oder gar nicht: Die Schätzung ist $T=165$ mit den Pools ab 2014 und unendlich mit allen Jahren ab 1990. Belastbar ist nur die Untergrenze. Für $s$ von 10 bis 20 liegt sie je nach $s$ und Poolzeitraum bei 52 bis 95 (einseitig, nominal 95\,\%).
+
+Auch diese Grenze ist nur ungefähr. In je 400 künstlichen Beständen mit wahrem $T=50$ lag sie in 92, 91,5 und 95\,\% der Fälle nicht über 50 (halbe, gleiche und doppelte Größe, \texttt{analyse/abdeckung.R}). Außerdem setzt sie voraus, dass die Quote wirklich linear fällt.
+
+\textbf{Die Daten sprechen also eher gegen als für ein Ende im Jahr 50}, und sie sagen nicht, wo es liegt. Das Schrumpfen des Bestands kommt daher, dass Schäden in niedrigere Klassen wechseln oder schließen. Dieser Effekt steckt schon in den Pools, die lineare Abnahme kommt noch dazu. Begründen lässt sie sich nur mit etwas, das die Beobachtungen noch nicht zeigen, vor allem mit dem Tod der Geschädigten.
+
+Den Schätzwert direkt als $T$ zu verwenden (begrenzt auf 45 bis 80) war in der Simulation nur bei Dauerzahlung besser als festes $T=50$, sonst schlechter.
+
+\subsection{Was passiert, wenn man falsch liegt}
+\begin{figure}[h]\centering\includegraphics{abb/abb4.pdf}
+\caption{Simulation: Abweichung und Fehler der Summe je nach gewähltem $T$ und Wahrheit ($s=17$, Mittel über Bestände von halber bis doppelter Größe).}\label{fig:T}\end{figure}
+Abbildung~\ref{fig:T} zeigt drei mögliche Wahrheiten:
+\begin{itemize}\setlength{\itemsep}{0em}
+\item \textbf{Linear bis Jahr 50} (die Annahme von sicr): $T=50$ ist am besten. Zehn Jahre zu viel kosten 6\,\% Überschätzung, zwanzig rund 15\,\%.
+\item \textbf{Steigende Sterblichkeit} bei sonst gleicher Zahlung: $T=50$ bis 60 ist fast unverzerrt, obwohl die Zahlungen gar nicht linear auslaufen.
+\item \textbf{Dauerzahlung} ohne zusätzliche Sterblichkeit: Jedes $T$ bis 80 unterschätzt, bei $T=50$ um 19\,\%.
+\end{itemize}
+Über alle drei gesehen ist $T=50$ bis 60 ein vernünftiger Kompromiss. Das stützt die übliche Praxis, beweist sie aber nicht, denn die drei Welten haben wir ausgewählt. Die Restgefahr liegt eher auf der Seite der Unterschätzung.
+
+\subsection{So würden wir \texorpdfstring{$T$}{T} festlegen}
+\begin{enumerate}\setlength{\itemsep}{0em}
+\item \textbf{Untergrenze:} über dem ältesten offenen Schaden, mit Abstand zu den letzten Zahlungen im Pool und möglichst nicht unter der Untergrenze aus den Daten. In den Beispieldaten führt beides (Jahr~53 und 52 bis 95) zu etwa $T\ge55$. Weil die Datengrenze nur ungefähr gilt, ist das ein Anhaltspunkt, kein Beweis. Der Best Estimate steigt dadurch von 82,2 auf 83,6~Mio.\ ($T=55$) oder 87,0~Mio.\ ($T=60$).
+\item \textbf{Fachliche Begründung:} Wie alt sind die Schwerverletzten beim Übergang in den Tail, wie lange leben sie voraussichtlich, enden Zahlungen mit dem Rentenalter? Dafür braucht man echte Sterbetafeln und Schadenakten. Die Sterbetafel in den Beispieldaten ist ein Platzhalter und taugt dafür nicht.
+\item \textbf{Einmal festlegen und beibehalten}, wie es auch der DAV-Bericht empfiehlt, sonst vermischen sich Abwicklungsergebnis und Annahme.
+\item \textbf{Offenlegen:} den Best Estimate auch für $T+10$ und $T+20$ zeigen. In den Beispieldaten sind es für $T=60$ / $70$ / $80$ rund 87 / 95 / 103~Mio.
+\end{enumerate}
+Ein Rückvergleich hilft bei $T$ nicht: Er prüft nur die nächsten Jahre, nicht das Ende.
+
+\section{Sonderschäden in den Pools}\label{sec:sonder}
+Sonderschäden werden nach ihrer \emph{heutigen} Reserve ausgewählt. Nimmt man sie aus den Pools, verschwindet ihr ganzer Verlauf, auch die Jahre, in denen aus gewöhnlichen Großschäden sehr große wurden: In den Beispieldaten wuchs einer von 1,7 auf 6,5~Mio. Die übrigen Schäden können sich dann nicht mehr so entwickeln, obwohl das in Wirklichkeit möglich ist. Lässt man sie drin, prägen wenige Schäden die oberste Klasse.
+
+\begin{table}[h]\centering\small\caption{Simulation: Fehler für die übrigen Schäden, wenn die größten 1\,\% der heutigen Reserven als Sonderschäden gelten. Bestand wie Beispieldaten, 150 Bestände, 7 Klassen, $s=17$, $T=50$, in \%}\label{tab:sonder}
+\begin{tabular}{lrrrrrr}\toprule & \multicolumn{2}{c}{Abweichung Summe} & \multicolumn{2}{c}{RMSE Summe} & \multicolumn{2}{c}{Abweichung größte 10\,\%}\\ Wahrheit im Tail & mit & ohne & mit & ohne & mit & ohne\\\midrule
+linear bis Jahr 50 & 3,4 & $-1,7$ & 9,6 & 8,6 & $-2$ & $-12$\\ steigende Sterblichkeit & 2,2 & $-2,3$ & 11,8 & 10,7 & $-3$ & $-12$\\ Dauerzahlung & $-17,1$ & $-21,6$ & 20,3 & 23,9 & $-22$ & $-31$\\\bottomrule\end{tabular}\end{table}
+
+Tabelle~\ref{tab:sonder} zeigt eine Abwägung, keine eindeutige Regel (\texttt{analyse/sonderschaeden.R}). Ohne Sonderschäden in den Pools liegt die Summe um 4 bis 5 Prozentpunkte tiefer. Laufen die Zahlungen aus, ist sie damit etwas genauer; laufen sie weiter, wird die Unterschätzung größer. Die größten übrigen Schäden werden in jedem Fall deutlich stärker unterschätzt, das ist für die Rückversicherung wichtig.
+Wir rechnen in diesem Papier ohne sie, das ist eine Festlegung. Der niedrigere Wert von 82,2 statt 87,9~Mio.\ ist kein Beleg dafür, dass er richtiger ist.
+
+\section{Vorgehen mit sicr}
+\begin{enumerate}\setlength{\itemsep}{0em}
+\item $T$ fachlich festlegen.
+\item Sonderschäden bestimmen und aus dem Bestand herausnehmen (siehe aktuar6). Entscheiden, ob sie auch aus den Pools kommen (Zeilen vor \texttt{generate\_pools()} löschen), und die Wirkung in jedem Fall ausweisen (Abschnitt~\ref{sec:sonder}).
+\item $K$ mit \texttt{number\_of\_classes()} und die Grenzen mit \texttt{classes\_optimal()} berechnen und runden. Mit \texttt{top\_class\_claims()} prüfen, dass die oberste Klasse im Tail noch mindestens etwa 5 verschiedene Schäden hat, sonst eine Klasse weniger. Die Zahl 5 ist eine Setzung.
+\item $s$ aus der Grafik \glqq Zahlung je Reserve\grqq\ ablesen und mit \texttt{start\_of\_tail\_table()} prüfen: Das gewählte Jahr sollte bestehen (Spalte \texttt{tail\_ok}).
+\item Klassen und $s$ danach konstant halten, solange sich der Bestand nicht stark ändert. Eine jährliche Neuoptimierung bringt nichts und erzeugt Sprünge.
+\end{enumerate}
+Für die Beispieldaten ergibt das 7 Klassen und $s=10$ bis 13. Mit $T=50$ liegt der Best Estimate bei 78,2 ($s=10$) bis 79,4~Mio.\ ($s=13$), mit den Parametern der Vignette bei 82,2~Mio. Die Differenz ist das 1,3- bis 1,5-Fache ihres Bootstrap-Fehlers und kommt vom früheren Tailbeginn, nicht von den Klassen. Mit $T=60$ und $s=10$ sind es 83,6~Mio.
+
+\section{Grenzen dieser Untersuchung}
+\begin{itemize}\setlength{\itemsep}{0em}
+\item \textbf{Rückversicherung} ist nicht gerechnet. Der Fehler bei den größten 10\,\% der Schäden ist nur ein Ersatzmaß. Für den XL-Anteil dürften mehr Klassen eher wichtiger sein, belegt ist das hier nicht.
+\item \textbf{Ein Datensatz.} Die Simulation ist den Beispieldaten nachgebildet. Bei Beständen mit anderem Verhalten können die Jahreszahlen für $s$ und $T$ anders ausfallen, die Verfahren bleiben anwendbar.
+\item \textbf{Sonderschäden:} Welche Schäden das sind, haben wir von der Vignette übernommen. Die Simulation dazu nimmt einfach die größten 1\,\% der Reserven; echte Sonderschäden können sich anders verhalten.
+\item \textbf{Proportionalität:} In den künstlichen Beständen ist der Best Estimate proportional zur Reserve. Wächst er schwächer, genügen weniger Klassen.
+\item \textbf{Klassen je Entwicklungsjahr}, wie im DAV-Bericht angedacht, haben wir nicht untersucht.
+\item \textbf{Zufall:} Je Einstellung wurden 30 bis 200 Bestände simuliert. Unterschiede von ein bis zwei Prozentpunkten zwischen benachbarten Werten in den Abbildungen sind nicht belastbar.
+\item Text und Code stammen von Claude (KI). Eine Prüfung durch einen Aktuar steht aus.
+\end{itemize}
+
+\section*{Literatur}
+\small\setlength{\parskip}{.2em}
+Deutsche Aktuarvereinigung (2025): \emph{Stochastische Einzelschadenreservierung}. Ergebnisbericht des Ausschusses Schadenversicherung, 4.\ Februar 2025.\par
+Fisher, W.\,D.\ (1958): On grouping for maximum homogeneity. \emph{JASA} 53, 789--798.\par
+Lloyd, S.\,P.\ (1982): Least squares quantization in PCM. \emph{IEEE Transactions on Information Theory} 28, 129--137.\par
+Murphy, K., McLennan, A.\ (2006): A method for projecting individual large claims. \emph{CAS Forum}, Fall 2006, 205--236.\par
+Panter, P.\,F., Dite, W.\ (1951): Quantization distortion in pulse-count modulation with nonuniform spacing of levels. \emph{Proceedings of the IRE} 39, 44--48.\par
+Skowasch, D.: \emph{sicr: Stochastic Individual Claims Reserving}, R-Paket, Version 1.1.1. \url{https://github.com/dskowasch/sicr}\par
+Skowasch, D., Grabarz, T.\ (2022): Stochastische Projektionen zukünftiger Großschadenzahlungen zur Ermittlung von Brutto- und Netto-Best-Estimates unter Solvency~II. \emph{Der Aktuar} 2/2022, 80--88.\par
+aktuar3: \url{https://github.com/56eli/aktuar3} (exakte Erwartungswerte), aktuar6: \url{https://github.com/56eli/aktuar6} (Sonderschäden).
+\end{document}
