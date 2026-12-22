@@ -12,7 +12,7 @@
 Die stochastische Einzelschadenreservierung mit sicr braucht drei Festlegungen: die Reserveklassen, das erste Tailjahr~$s$ (\texttt{start\_of\_tail}) und das letzte
 Zahlungsjahr~$T$ (\texttt{end\_of\_tail}). Wir leiten für jede her, was sie bewirkt, und prüfen das mit künstlichen Beständen, deren wahrer Best Estimate bekannt ist, und mit den Beispieldaten von sicr.
 Ergebnis: \textbf{Die Klassen} ändern die Summe kaum, bestimmen aber, wie viel davon auf die großen Schäden entfällt; für ihre Anzahl gibt es eine Faustformel, für ihre Grenzen ein Rechenverfahren.
-\textbf{Der Tailbeginn} ist unkritisch, solange man ihn nicht zu spät legt. \textbf{Das Tailende} lässt sich aus den Daten nicht optimal bestimmen. Es ist eine Annahme und bewegt den Best Estimate am stärksten.
+\textbf{Der Tailbeginn} lässt sich auf einen Bereich eingrenzen, ist aber nicht nebensächlich: In den Beispieldaten senkt $s=10$ statt $17$ den Best Estimate um 4,7\,\%. \textbf{Das Tailende} lässt sich aus den Daten nicht optimal bestimmen. Es ist eine Annahme und bewegt den Best Estimate am stärksten.
 \end{abstract}
 
 \section{Antworten in Kürze}
@@ -20,8 +20,8 @@ Ergebnis: \textbf{Die Klassen} ändern die Summe kaum, bestimmen aber, wie viel 
 \item \textbf{Wie viele Klassen?} $K\approx\bigl(\ln^2(q_{95}/q_{5})\cdot n/6\bigr)^{1/3}$. Dabei ist $n$ die mittlere Zahl offener Schäden im Pool je Entwicklungsjahr vor dem Tail, $q_{95}/q_5$ das Verhältnis des 95- zum 5-Prozent-Quantil ihrer Reserven.
   Das ist eine Obergrenze: Hat die oberste Klasse im Tail weniger als etwa 5 verschiedene Schäden, nimmt man eine Klasse weniger. Für die Beispieldaten gibt die Formel 8 bis 9, nach der Prüfung bleiben 7 (Vignette: 5). Das Optimum ist flach: 6 bis 14 Klassen sind bei dieser Größe praktisch gleich gut, 1 bis 3 sind zu wenig.
 \item \textbf{Welche Grenzen?} Jede Grenze gehört in die Mitte zwischen den mittleren Reserven der beiden Nachbarklassen. \texttt{classes\_optimal()} berechnet das; es ist eine gute Näherung, kein strenges Optimum für sicr. Die übliche Regel \glqq gleiches Reservevolumen je Klasse\grqq\ ist bei großen Beständen genauso gut, bei kleinen etwas schlechter, weil die oberste Klasse zu dünn wird.
-\item \textbf{Wann beginnt der Tail?} Sobald die Zahlung je Reserve nicht mehr deutlich fällt, etwa im 8.\ bis 13.\ Jahr seit Großwerden, spätestens im 17. Der Unterschied dazwischen ist klein. Nach dem 20.\ Jahr wird es ohne Gegenwert unsicherer.
-\item \textbf{Wann endet der Tail?} Das kann man aus den Daten nicht optimal bestimmen, sie liefern nur eine ungefähre Untergrenze. $T=50$ bis 60 ist ein vertretbarer Bereich, der Wert \emph{muss aber fachlich begründet werden} (Lebenserwartung, Pflegedauer, Marktvergleich). In den Beispieldaten spricht mehr für 55 bis 60 als für 50. Danach $T$ konstant halten und $T+10$ und $T+20$ als Sensitivität ausweisen: in den Beispieldaten gegenüber $T=50$ sind das $+6\,\%$ und $+15\,\%$. Nicht in die Nähe der letzten beobachteten Zahlungen legen (Abschnitt~\ref{sec:T}).
+\item \textbf{Wann beginnt der Tail?} Sobald die Zahlung je Reserve nicht mehr deutlich fällt, etwa im 8.\ bis 13.\ Jahr seit Großwerden, spätestens im 17. In den Beispieldaten senkt das den Best Estimate gegenüber $s=17$ um 3,3\,\% ($s=13$) bis 4,7\,\% ($s=10$); zum Vergleich: $T=60$ statt 50 erhöht ihn um 5,8\,\%. Die Wirkung gehört deshalb ausgewiesen. Nach dem 20.\ Jahr wird es ohne Gegenwert unsicherer.
+\item \textbf{Wann endet der Tail?} Das kann man aus den Daten nicht optimal bestimmen, sie liefern nur eine ungefähre Untergrenze. $T=50$ bis 60 ist ein vertretbarer Bereich, der Wert \emph{muss aber fachlich begründet werden} (Lebenserwartung, Pflegedauer, Marktvergleich). In den Beispieldaten spricht etwas mehr für 55 bis 60 als für 50, das hängt aber an einer Annahme über die Schäden aus der Zeit vor 1989 (Abschnitt~\ref{sec:T}). Danach $T$ konstant halten und $T+10$ und $T+20$ als Sensitivität ausweisen: in den Beispieldaten gegenüber $T=50$ sind das $+6\,\%$ und $+15\,\%$. Nicht in die Nähe der letzten beobachteten Zahlungen legen (Abschnitt~\ref{sec:T}).
 \item \textbf{Und die Sonderschäden?} Ob man sie auch aus den \emph{Pools} nimmt, nicht nur aus dem Bestand, ist eine Abwägung (Abschnitt~\ref{sec:sonder}): Ohne sie ist die Summe meist etwas genauer, aber die größten übrigen Schäden werden unterschätzt. In den Beispieldaten machen fünf Schäden 5,7~Mio.\ aus, mehr als der Schritt von $T=50$ auf 60. Die Wirkung gehört deshalb immer ausgewiesen.
 \end{enumerate}
 Wer nur Zeit für eine Sache hat, sollte sie in $T$ stecken, nicht in die Klassen.
@@ -137,8 +137,8 @@ Den Bereich 8 bis 13 stützen deshalb nicht die Prüfung, sondern der Verlauf de
 \begin{tabular}{lrrrrr}\toprule Wahrheit im Tail & $s=8$ & $s=10$ & $s=13$ & $s=17$ & $s=25$\\\midrule
 linear bis Jahr 50 & 20,3 & 20,8 & 21,7 & 23,0 & 23,6\\ steigende Sterblichkeit & 22,8 & 23,4 & 24,2 & 25,8 & 30,5\\ Dauerzahlung & 38,1 & 37,6 & 35,9 & 35,1 & 34,0\\\bottomrule\end{tabular}\end{table}
 
-In der Simulation (Tabelle~\ref{tab:s}) ist ein früher Beginn um 2 bis 3 Prozentpunkte besser, wenn die Zahlungen im Tail wirklich auslaufen. Laufen sie unvermindert weiter, ist er um etwa 3 Punkte schlechter, weil die lineare Abnahme dann früher einsetzt. Beides ist wenig gegen den Einfluss von $T$. Mit $s=25$ gibt es bei steigender Sterblichkeit einzelne Bestände mit großen Ausreißern (Fehler der Summe 50 statt 19\,\%).
-In den Beispieldaten liegt der Best Estimate für $s=7$ bis 35 zwischen 78 und 89~Mio., bei einem Bootstrap-Fehler von 6 bis 10~Mio.; am kleinsten ist der bei $s=7$ bis 9. Auch im Rückvergleich ist $s=6$ bis 10 am besten (RMSE), aber nur knapp.
+In der Simulation (Tabelle~\ref{tab:s}) ist ein früher Beginn um 2 bis 3 Prozentpunkte besser, wenn die Zahlungen im Tail wirklich auslaufen. Laufen sie unvermindert weiter, ist er um etwa 3 Punkte schlechter, weil die lineare Abnahme dann früher einsetzt. In der Simulation ist beides wenig gegen den Einfluss von $T$. Mit $s=25$ gibt es bei steigender Sterblichkeit einzelne Bestände mit großen Ausreißern (Fehler der Summe 50 statt 19\,\%).
+In den Beispieldaten ist die Wirkung auf die Summe nicht klein: Mit den 7 Klassen sinkt der Best Estimate von 82,1~Mio.\ ($s=17$) auf 79,4 ($s=13$) oder 78,2~Mio.\ ($s=10$), also um 3,3 oder 4,7\,\%. Mit den Klassen der Vignette liegt er für $s=7$ bis 35 zwischen 78 und 89~Mio., bei einem Bootstrap-Fehler von 6 bis 10~Mio.; am kleinsten ist der bei $s=7$ bis 9. Auch im Rückvergleich ist $s=6$ bis 10 am besten (RMSE), aber nur knapp.
 
 Wir haben auch einen statistischen Test gebaut, der $s$ automatisch wählt. Er war nicht besser als ein festes $s$ und ist deshalb nicht Teil der Empfehlung.
 
@@ -163,7 +163,13 @@ Nimmt die Zahlung je Reserve linear ab, erreicht sie im Jahr $T+1$ null. Man kan
 
 Auch diese Grenze ist nur ungefähr. In je 400 künstlichen Beständen mit wahrem $T=50$ lag sie in 92, 91,5 und 95\,\% der Fälle nicht über 50 (halbe, gleiche und doppelte Größe, \texttt{analyse/abdeckung.R}). Außerdem setzt sie voraus, dass die Quote wirklich linear fällt.
 
-\textbf{Die Daten sprechen also eher gegen als für ein Ende im Jahr 50}, und sie sagen nicht, wo es liegt. Das Schrumpfen des Bestands kommt daher, dass Schäden in niedrigere Klassen wechseln oder schließen. Dieser Effekt steckt schon in den Pools, die lineare Abnahme kommt noch dazu. Begründen lässt sie sich nur mit etwas, das die Beobachtungen noch nicht zeigen, vor allem mit dem Tod der Geschädigten.
+\textbf{Eine Annahme steckt in den Daten.} Für Schäden aus Anfalljahren vor 1989 ist nicht beobachtet, wann sie groß wurden. \texttt{prepare\_data()} setzt dafür ein festes Jahr ein (\texttt{expected\_year\_of\_growing\_large}), wir nehmen wie die Vignette das 3.\ Jahr (das Anfalljahr ist das erste). Diese Schäden stellen 28\,\% der offenen Poolzeilen ab Jahr~17, 55\,\% ab Jahr~25 und alle nach Jahr~35. Tabelle~\ref{tab:grossjahr} zeigt, wie viel daran hängt (\texttt{analyse/grossjahr.R}): Schon beim 5.\ Jahr liegt die Untergrenze knapp unter 50, und der Best Estimate sinkt um 3,9\,\%. Das 3.\ Jahr ist plausibel, denn bei den Schäden ab 1989 ist dieses Jahr im Mittel 2,8, und 90\,\% wurden spätestens im 6.\ Jahr groß. Belegt ist es für die alten Schäden nicht.
+
+\begin{table}[h]\centering\small\caption{Angenommenes Jahr des Großwerdens für Schäden vor 1989, Beispieldaten, Pools ab 2014, Klassen der Vignette, $s=17$}\label{tab:grossjahr}
+\begin{tabular}{lrrrr}\toprule Angenommenes Jahr & 2 & 3 (hier) & 5 & 8\\\midrule
+Untergrenze für $T$ (nominal 95\,\%) & 53 & 52 & 49 & 46\\ Best Estimate, $T=50$ (Mio.) & 83,8 & 82,2 & 79,0 & 76,3\\ Best Estimate, $T=60$ (Mio.) & 87,7 & 87,0 & 85,7 & 84,2\\\bottomrule\end{tabular}\end{table}
+
+\textbf{Mit dieser Annahme sprechen die Daten eher gegen als für ein Ende im Jahr 50}, aber nicht deutlich, und sie sagen nicht, wo es liegt. Das Schrumpfen des Bestands kommt daher, dass Schäden in niedrigere Klassen wechseln oder schließen. Dieser Effekt steckt schon in den Pools, die lineare Abnahme kommt noch dazu. Begründen lässt sie sich nur mit etwas, das die Beobachtungen noch nicht zeigen, vor allem mit dem Tod der Geschädigten.
 
 Den Schätzwert direkt als $T$ zu verwenden (begrenzt auf 45 bis 80) war in der Simulation nur bei Dauerzahlung besser als festes $T=50$, sonst schlechter.
 
@@ -180,7 +186,7 @@ Abbildung~\ref{fig:T} zeigt drei mögliche Wahrheiten:
 
 \subsection{So würden wir \texorpdfstring{$T$}{T} festlegen}
 \begin{enumerate}\setlength{\itemsep}{0em}
-\item \textbf{Untergrenze:} über dem ältesten offenen Schaden, mit Abstand zu den letzten Zahlungen im Pool und möglichst nicht unter der Untergrenze aus den Daten. In den Beispieldaten führt beides (Jahr~53 und 52 bis 95) zu etwa $T\ge55$. Weil die Datengrenze nur ungefähr gilt, ist das ein Anhaltspunkt, kein Beweis. Der Best Estimate steigt dadurch von 82,2 auf 83,6~Mio.\ ($T=55$) oder 87,0~Mio.\ ($T=60$).
+\item \textbf{Untergrenze:} über dem ältesten offenen Schaden, mit Abstand zu den letzten Zahlungen im Pool und möglichst nicht unter der Untergrenze aus den Daten. In den Beispieldaten führt beides (Jahr~53 und 52 bis 95) zu etwa $T\ge55$. Beides hängt am angenommenen Jahr des Großwerdens (Tabelle~\ref{tab:grossjahr}): Mit dem 5.\ statt 3.\ Jahr sind es Jahr~51 und bei $s=17$ eine Untergrenze von 49. Weil die Datengrenze zudem nur ungefähr gilt, ist $T\ge55$ ein Anhaltspunkt, kein Beweis. Der Best Estimate steigt dadurch von 82,2 auf 83,6~Mio.\ ($T=55$) oder 87,0~Mio.\ ($T=60$).
 \item \textbf{Fachliche Begründung:} Wie alt sind die Schwerverletzten beim Übergang in den Tail, wie lange leben sie voraussichtlich, enden Zahlungen mit dem Rentenalter? Dafür braucht man echte Sterbetafeln und Schadenakten. Die Sterbetafel in den Beispieldaten ist ein Platzhalter und taugt dafür nicht.
 \item \textbf{Einmal festlegen und beibehalten}, wie es auch der DAV-Bericht empfiehlt, sonst vermischen sich Abwicklungsergebnis und Annahme.
 \item \textbf{Offenlegen:} den Best Estimate auch für $T+10$ und $T+20$ zeigen. In den Beispieldaten sind es für $T=60$ / $70$ / $80$ rund 87 / 95 / 103~Mio.
@@ -212,6 +218,7 @@ Für die Beispieldaten ergibt das 7 Klassen und $s=10$ bis 13. Mit $T=50$ liegt 
 \item \textbf{Rückversicherung} ist nicht gerechnet. Der Fehler bei den größten 10\,\% der Schäden ist nur ein Ersatzmaß. Für den XL-Anteil dürften mehr Klassen eher wichtiger sein, belegt ist das hier nicht.
 \item \textbf{Ein Datensatz.} Die Simulation ist den Beispieldaten nachgebildet. Bei Beständen mit anderem Verhalten können die Jahreszahlen für $s$ und $T$ anders ausfallen, die Verfahren bleiben anwendbar.
 \item \textbf{Sonderschäden:} Welche Schäden das sind, haben wir von der Vignette übernommen. Die Simulation dazu nimmt einfach die größten 1\,\% der Reserven; echte Sonderschäden können sich anders verhalten.
+\item \textbf{Schäden vor 1989:} Wann sie groß wurden, ist angenommen (3.\ Jahr). Untergrenze für $T$ und Best Estimate hängen daran (Tabelle~\ref{tab:grossjahr}).
 \item \textbf{Proportionalität:} In den künstlichen Beständen ist der Best Estimate proportional zur Reserve. Wächst er schwächer, genügen weniger Klassen.
 \item \textbf{Klassen je Entwicklungsjahr}, wie im DAV-Bericht angedacht, haben wir nicht untersucht.
 \item \textbf{Zufall:} Je Einstellung wurden 30 bis 200 Bestände simuliert. Unterschiede von ein bis zwei Prozentpunkten zwischen benachbarten Werten in den Abbildungen sind nicht belastbar.

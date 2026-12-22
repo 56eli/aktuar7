@@ -11,8 +11,8 @@ Wie wählt man Anzahl und Einteilung der Reserveklassen, den Übergang zum Tail 
 |---|---|---|
 | Anzahl der Klassen | Faustformel `number_of_classes()`, dann weniger, bis die oberste Klasse im Tail mindestens 5 Schäden hat; Beispieldaten: 7 (Vignette: 5) | gegenüber 5 Klassen gering; mit 1 bis 3 Klassen werden große Schäden stark unterschätzt |
 | Einteilung | Grenze in der Mitte zwischen den mittleren Reserven der Nachbarklassen: `classes_optimal()` (gute Näherung, kein strenges Optimum) | klein gegenüber „gleiches Reservevolumen“ |
-| Tailbeginn | sobald die Zahlung je Reserve nicht mehr deutlich fällt, etwa Jahr 8 bis 13, spätestens 17 | klein |
-| Tailende | **aus den Daten nicht optimal bestimmbar**, nur eine ungefähre Untergrenze. Fachlich begründen; 50 bis 60 ist vertretbar | groß: T = 60 statt 50 gibt +6 %, T = 70 +15 % |
+| Tailbeginn | sobald die Zahlung je Reserve nicht mehr deutlich fällt, etwa Jahr 8 bis 13, spätestens 17 | mittel: s = 13 statt 17 gibt −3,3 %, s = 10 −4,7 % |
+| Tailende | **aus den Daten nicht optimal bestimmbar**, nur eine ungefähre Untergrenze (rund 52), und die hängt am angenommenen Jahr des Großwerdens der Schäden vor 1989 (3. Jahr; beim 5. rund 49). Fachlich begründen; 50 bis 60 ist vertretbar | groß: T = 60 statt 50 gibt +6 %, T = 70 +15 % |
 | Sonderschäden | Abwägung, ob man sie auch aus den **Pools** nimmt (die Vignette lässt sie drin): ohne sie ist die Summe meist etwas genauer, aber die größten übrigen Schäden werden stärker unterschätzt (Simulation: 10 bis 15 %, bei Dauerzahlungen rund 30 %). Wirkung immer ausweisen; hier ist ohne gerechnet | groß: 82,2 statt 87,9 Mio. |
 
 Nicht untersucht: Rückversicherung, Renten und Spätschäden. Geprüft an einem einzigen Datensatz und an künstlichen Beständen, die ihm nachgebildet sind.
@@ -52,6 +52,7 @@ Aus dem Repo-Verzeichnis, Ergebnisse in `analyse/ergebnisse/`.
 |---|---|---|
 | `tests/test_klassen_tail.R` | Formeln, Abgleich mit sicr 1.1.1 oder aktuar3 (wird ohne sicr übersprungen, mit Meldung) | Sekunden |
 | `analyse/beispiel.R`, `tailende.R`, `empfehlung.R`, `rueckvergleich.R` | Beispieldaten (braucht sicr) | je unter 30 s |
+| `analyse/grossjahr.R` | Annahme zum Jahr des Großwerdens der Schäden vor 1989 (braucht sicr) | Sekunden |
 | `analyse/abdeckung.R`, `kriterium.R` | Trefferquote der Untergrenze für T, Näherung bei den Klassengrenzen | je 30 s |
 | `analyse/sonderschaeden.R`, `tailpruefung.R` | Sonderschäden in den Pools oder nicht, wie gut `start_of_tail_table()` trennt | je 1 min |
 | `analyse/sim_klassen.R` | Simulation Klassen | 2 min |
