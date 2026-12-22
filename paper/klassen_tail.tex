@@ -95,7 +95,7 @@ Abbildung~\ref{fig:K} passt zu allen drei Sätzen:
 
 \textbf{Grenzen oder Anzahl?} Bei gleicher Anzahl von 6 Klassen macht die optimale Einteilung den Fehler je Schaden bei kleinen Beständen von 36 auf 31\,\% und bei Beständen wie den Beispieldaten von 29 auf 27\,\% kleiner; bei größeren ist sie gleichauf mit gleichem Volumen. Zusammen mit der Faustformel sinkt er gegenüber 6 Volumenklassen je nach Wahrheit im Tail und Größe um 4 bis 7 Prozentpunkte (Standardfehler 0,4 bis 1,7). Die Summe wird dadurch nicht messbar genauer.
 
-\textbf{Leere Pools} behandelt sicr als \glqq keine Zahlung, Klasse bleibt\grqq. Das klingt gefährlich, war in der Simulation aber harmlos, solange nicht mehr als etwa 10\,\% der Pools leer sind. Leere Pools mit Nachbarjahren zu füllen half nicht und schadete bei kleinen Beständen.
+\textbf{Leere Pools} behandelt sicr als \glqq keine Zahlung, Klasse bleibt\grqq. Das klingt gefährlich, war in der Simulation aber harmlos, solange nicht mehr als etwa 10\,\% der Pools leer sind. Leere Pools vor dem Tail mit dem nächstgelegenen Jahr derselben Klasse zu füllen, änderte den Fehler je Schaden um höchstens einen Prozentpunkt, mal nach oben, mal nach unten. Es lohnt sich also nicht.
 
 \subsection{Beispieldaten}
 Hier ist $n=205$ und $q_{95}/q_5=70$, also $K^*=8,5$. Streuen die Zahlungen stärker ($c=1,5$ oder $2$), sind es 6,5 oder 5,4. Die Vignette liegt mit 5 Klassen am unteren Rand.
@@ -118,9 +118,17 @@ Vor dem Tail hat jedes Jahr eigene Pools, im Tail teilen sich alle Jahre einen. 
 Eigene Pools lohnen sich also nur, solange das Jahr sich stärker vom Tail unterscheidet, als der Zufall im kleinen Pool ausmacht. Jahreszahlungen streuen stark, die Schwelle liegt daher hoch: In den Jahren 5 bis 9 stehen in der obersten der 7 Klassen nur 5 bis 9 Zeilen.
 
 \texttt{start\_of\_tail\_table()} prüft das je Klasse und fasst die Klassen quadratisch zusammen, gewichtet mit dem Reservevolumen. So heben sich entgegengesetzte Abweichungen nicht auf. Der Tailpool enthält das Jahr $d$ selbst mit; mit $n_S$ Zahlungen aus den späteren Jahren lautet die Bedingung dann $\delta^2>c^2(1/n_d+1/n_S)$, für großes $n_S$ dieselbe wie im Satz. Die beobachtete Abweichung $\hat\delta$ enthält außerdem selbst Zufall, im Quadrat im Mittel noch einmal $c^2(1/n_d+1/n_S)$. Die Schwelle ist deshalb $\hat\delta^2>2c^2(1/n_d+1/n_S)$. Ein Tailbeginn besteht die Prüfung (\texttt{tail\_ok}), wenn die Abweichung in diesem Jahr und in der Summe der Quadrate ab diesem Jahr darunter bleibt.
-In den Beispieldaten ist die Abweichung im Jahr~5 35\,\% (Schwelle 33\,\%) und im Jahr~7 47\,\% (36\,\%); ab Jahr~8 bestehen alle Jahre. Das passt zum Bereich 8 bis 13.
+In den Beispieldaten ist die Abweichung im Jahr~5 35\,\% (Schwelle 33\,\%) und im Jahr~7 47\,\% (36\,\%); ab Jahr~8 bestehen alle Jahre. Das widerspricht dem Bereich 8 bis 13 nicht, belegt ihn aber auch nicht, denn die Prüfung trennt nur schwach.
 
-Die Prüfung ist grob: In künstlichen Beständen dieser Größe besteht ein Beginn in den Jahren 12 bis 16, in denen die Zahlung je Reserve wirklich stabil ist, nur in rund 60\,\% der Fälle, bei vierfacher Größe in rund 80\,\% (\texttt{analyse/tailpruefung.R}). Sie eignet sich zur Kontrolle eines gewählten $s$, nicht zur automatischen Wahl. Abbildung~\ref{fig:quote} zeigt, dass die Zahlung je Reserve bis etwa zum 12.\ Jahr fällt und danach ungefähr gleich bleibt. Das ist die natürliche Stelle für den Übergang.
+Tabelle~\ref{tab:trenn} zeigt das an künstlichen Beständen (\texttt{analyse/tailpruefung.R}). In den Jahren 4 bis 9 liegt die Zahlung je Reserve dort in Wahrheit um 21 bis 37\,\% über dem späteren Niveau. Bei einem Bestand wie den Beispieldaten besteht ein solches Jahr trotzdem in 50 bis 58\,\% der Fälle, ein Jahr mit höchstens 10\,\% Abweichung auch nur in 59 bis 64\,\%. Jahreszahlungen streuen dafür zu stark. Erst bei vierfacher Größe wird der Unterschied deutlicher. Ein bestandenes Jahr heißt also nur \glqq kein Widerspruch\grqq, nicht \glqq geeignet\grqq, und ein nicht bestandenes ist kein Beweis dagegen. Zur automatischen Wahl taugt die Prüfung nicht.
+
+\begin{table}[h]\centering\small\caption{Wie oft besteht ein Tailbeginn die Prüfung? Künstliche Bestände, Zahlungen linear bis Jahr 50, je 150 Bestände, 7 Klassen, in \%}\label{tab:trenn}
+\begin{tabular}{lrrrr}\toprule Geprüfte Jahre & 4 bis 5 & 6 bis 9 & 10 bis 16 & 17 bis 20\\\midrule
+wahre Abweichung vom späteren Niveau & 31 bis 37 & 21 bis 27 & $-10$ bis 1 & 0\\ bestanden, Größe wie Beispieldaten & 50 bis 53 & 55 bis 58 & 59 bis 64 & 70 bis 80\\ bestanden, vierfache Größe & 45 bis 51 & 69 bis 80 & 78 bis 90 & 77 bis 87\\\bottomrule\end{tabular}\end{table}
+
+Lässt sich eine Klasse nicht prüfen, weil sie ab dem Jahr keine Zeilen oder danach keine Zahlungen mehr hat, nennt die Funktion sie und gibt \texttt{NA} statt \texttt{TRUE} aus. Bei 9 Klassen betrifft das in den Beispieldaten die oberste Klasse, also gerade die größten Schäden.
+
+Den Bereich 8 bis 13 stützen deshalb nicht die Prüfung, sondern der Verlauf der Quote und die Simulation (Tabelle~\ref{tab:s}). Abbildung~\ref{fig:quote} zeigt, dass die Zahlung je Reserve bis etwa zum 12.\ Jahr fällt und danach ungefähr gleich bleibt. Das ist die natürliche Stelle für den Übergang.
 
 \begin{figure}[h]\centering\includegraphics{abb/abb3.pdf}
 \caption{Beispieldaten 1990 bis 2023: Zahlung eines Jahres in Prozent der Eingangsreserve, mit 95-\%-Intervall (Bootstrap über ganze Schäden). Gestrichelt: Verlauf, den $s=17$ und $T=50$ unterstellen.}\label{fig:quote}\end{figure}
@@ -194,7 +202,7 @@ Wir rechnen in diesem Papier ohne sie, das ist eine Festlegung. Der niedrigere W
 \item $T$ fachlich festlegen.
 \item Sonderschäden bestimmen und aus dem Bestand herausnehmen (siehe aktuar6). Entscheiden, ob sie auch aus den Pools kommen (Zeilen vor \texttt{generate\_pools()} löschen), und die Wirkung in jedem Fall ausweisen (Abschnitt~\ref{sec:sonder}).
 \item $K$ mit \texttt{number\_of\_classes()} und die Grenzen mit \texttt{classes\_optimal()} berechnen und runden. Mit \texttt{top\_class\_claims()} prüfen, dass die oberste Klasse im Tail noch mindestens etwa 5 verschiedene Schäden hat, sonst eine Klasse weniger. Die Zahl 5 ist eine Setzung.
-\item $s$ aus der Grafik \glqq Zahlung je Reserve\grqq\ ablesen und mit \texttt{start\_of\_tail\_table()} prüfen: Das gewählte Jahr sollte bestehen (Spalte \texttt{tail\_ok}).
+\item $s$ aus der Grafik \glqq Zahlung je Reserve\grqq\ ablesen. \texttt{start\_of\_tail\_table()} zeigt, ob die Daten dem gewählten Jahr deutlich widersprechen (Spalte \texttt{tail\_ok}). \texttt{TRUE} ist kein Beleg für das Jahr; bei \texttt{NA} ist mindestens eine Klasse nicht prüfbar, dann zuerst die Klassen ändern.
 \item Klassen und $s$ danach konstant halten, solange sich der Bestand nicht stark ändert. Eine jährliche Neuoptimierung bringt nichts und erzeugt Sprünge.
 \end{enumerate}
 Für die Beispieldaten ergibt das 7 Klassen und $s=10$ bis 13. Mit $T=50$ liegt der Best Estimate bei 78,2 ($s=10$) bis 79,4~Mio.\ ($s=13$), mit den Parametern der Vignette bei 82,2~Mio. Die Differenz ist das 1,3- bis 1,5-Fache ihres Bootstrap-Fehlers und kommt vom früheren Tailbeginn, nicht von den Klassen. Mit $T=60$ und $s=10$ sind es 83,6~Mio.

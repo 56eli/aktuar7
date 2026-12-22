@@ -29,7 +29,7 @@ q <- quantile(offen$R, c(.05, .95))
 K <- round(number_of_classes(n = sum(offen$d <= 16) / 15, spread = q[2] / q[1]))
 reserve_classes <- as.numeric(classes_optimal(offen$R, K))
 top_class_claims(rows, reserve_classes, 13, 60)               # unter 5: K um 1 senken und neu rechnen
-start_of_tail_table(rows, reserve_classes, end_of_tail = 60)  # das gewählte s sollte tail_ok = TRUE haben
+start_of_tail_table(rows, reserve_classes, end_of_tail = 60)  # grobe Kontrolle, siehe unten; NA: Klasse nicht prüfbar
 end_of_tail_evidence(rows, s = 17)                            # Schätzwert und ungefähre Untergrenze für T
 # Best Estimate je Schaden. level rechnet vom Indexjahr auf das letzte Kalenderjahr um, sonst passt es nicht zu sicr()
 bestand <- current_claims(extended_claims_data, 2023, first_orig_year = 1989)
@@ -37,6 +37,9 @@ bestand <- bestand[!bestand$id %in% special_claim_ids, ]
 level <- indices$Transition_factor[indices$Calendar_year == 2023]
 be <- be_per_claim(sicr_be(rows, reserve_classes, 13, 60, growth = 1.03), bestand, level)
 ```
+
+`start_of_tail_table()` trennt nur schwach: In künstlichen Beständen dieser Größe besteht ein Jahr, in dem die Zahlung je Reserve noch 21 bis 37 % zu hoch ist, in 50 bis 58 % der Fälle, ein Jahr mit höchstens 10 % Abweichung
+in 59 bis 64 %. `tail_ok = TRUE` heißt also nur „kein Widerspruch“. Den Tailbeginn aus dem Verlauf der Zahlung je Reserve ablesen (Paper, Abschnitt 4).
 
 Mit neuen Klassen `prepare_data()` und `generate_pools()` erneut aufrufen, für die Pools mit oder ohne die Zeilen der Sonderschäden, passend zu `exclude`. `sicr_be()` rechnet den Best Estimate der Schadenzahlungen
 exakt in Millisekunden, praktisch für Sensitivitäten.
@@ -50,7 +53,7 @@ Aus dem Repo-Verzeichnis, Ergebnisse in `analyse/ergebnisse/`.
 | `tests/test_klassen_tail.R` | Formeln, Abgleich mit sicr 1.1.1 oder aktuar3 (wird ohne sicr übersprungen, mit Meldung) | Sekunden |
 | `analyse/beispiel.R`, `tailende.R`, `empfehlung.R`, `rueckvergleich.R` | Beispieldaten (braucht sicr) | je unter 30 s |
 | `analyse/abdeckung.R`, `kriterium.R` | Trefferquote der Untergrenze für T, Näherung bei den Klassengrenzen | je 30 s |
-| `analyse/sonderschaeden.R`, `tailpruefung.R` | Sonderschäden in den Pools oder nicht, Trefferquote von `start_of_tail_table()` | je 1 min |
+| `analyse/sonderschaeden.R`, `tailpruefung.R` | Sonderschäden in den Pools oder nicht, wie gut `start_of_tail_table()` trennt | je 1 min |
 | `analyse/sim_klassen.R` | Simulation Klassen | 2 min |
 | `analyse/sim_tail.R` | Simulation Tail, Raster über s und T | 1 min |
 | `analyse/sim_wahl.R linear`, `tod`, `dauer` | Auswahlregeln im Vergleich, ein Aufruf je Welt | je 30 s |
