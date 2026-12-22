@@ -11,7 +11,7 @@ quote <- do.call(rbind, lapply(list(2014:2023, 1990:2023), function(j) {
 write.csv(quote, "analyse/ergebnisse/quote.csv", row.names = FALSE)
 # 2. Nullstelle der Quote
 ev <- do.call(rbind, lapply(list(2014:2023, 1990:2023), function(j) do.call(rbind, lapply(c(10, 13, 17, 20), function(s) {
-   r <- pool_rows(ecd, j); r <- r[!r$id %in% special, ]; e <- end_of_tail_evidence(r, s, 500)
+   r <- pool_rows(ecd, j); r <- r[!r$id %in% special, ]; e <- end_of_tail_evidence(r, s, 10000)
    data.frame(jahre = paste(range(j), collapse = "-"), s, T = e$estimate, unten95 = e$lower) }))))
 write.csv(ev, "analyse/ergebnisse/tailende_daten.csv", row.names = FALSE); print(ev)
 # 3. Satz 4: Wie stark hängt der Tailwert an T?

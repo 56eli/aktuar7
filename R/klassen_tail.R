@@ -175,7 +175,7 @@ tail_value <- function(end_of_tail, s, kappa) vapply(end_of_tail, function(T) su
 #'
 #' Gerade durch Zahlung / Reserve ab Jahr s, Nullstelle = T + 1. Bootstrap über Schäden.
 #' @returns estimate (Inf, wenn die Quote nicht fällt) und lower = untere Grenze (einseitig, `level`).
-end_of_tail_evidence <- function(rows, s, B = 200, level = 0.95) {
+end_of_tail_evidence <- function(rows, s, B = 5000, level = 0.95) {
    r <- rows[rows$R >= 1 & rows$d >= s, ]; x <- r$d - s
    ids <- unique(r$id); i <- match(r$id, ids); n <- length(ids)
    M <- rowsum(cbind(r$R, r$R * x, r$R * x^2, r$Z, r$Z * x), i, reorder = FALSE)   # Regression von Z/R auf x, Gewicht R

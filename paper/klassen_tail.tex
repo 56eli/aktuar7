@@ -139,7 +139,7 @@ Die naheliegende Abhilfe, Summe der Zahlungen durch Summe der Tailfaktoren zu te
 \caption{Beispieldaten: Best Estimate bei Änderung je eines Parameters, sonst Vignette (Band: $\pm1$ Bootstrap-Standardfehler; links Klassen mit gleichem Volumen).}\label{fig:sens}\end{figure}
 
 \subsection{Was die Daten über \texorpdfstring{$T$}{T} sagen}
-Nimmt die Zahlung je Reserve linear ab, erreicht sie im Jahr $T+1$ null. Man kann also eine Gerade durch die Quoten legen und ihre Nullstelle suchen (\texttt{end\_of\_tail\_evidence()}). In den Beispieldaten fällt die Gerade ab $s=17$ kaum oder gar nicht: Die Schätzung ist $T=165$ mit den Pools ab 2014 und unendlich mit allen Jahren ab 1990. Belastbar ist nur die Untergrenze. Für $s$ von 10 bis 20 liegt sie bei 53 bis 95 (einseitig, 95\,\%).
+Nimmt die Zahlung je Reserve linear ab, erreicht sie im Jahr $T+1$ null. Man kann also eine Gerade durch die Quoten legen und ihre Nullstelle suchen (\texttt{end\_of\_tail\_evidence()}). In den Beispieldaten fällt die Gerade ab $s=17$ kaum oder gar nicht: Die Schätzung ist $T=165$ mit den Pools ab 2014 und unendlich mit allen Jahren ab 1990. Belastbar ist nur die Untergrenze. Für $s$ von 10 bis 20 liegt sie je nach $s$ und Poolzeitraum bei 52 bis 95 (einseitig, 95\,\%).
 
 \textbf{Die Daten sprechen also eher gegen als für ein Ende im Jahr 50}, und sie sagen nicht, wo es liegt. Das Schrumpfen des Bestands kommt daher, dass Schäden in niedrigere Klassen wechseln oder schließen. Dieser Effekt steckt schon in den Pools, die lineare Abnahme kommt noch dazu. Begründen lässt sie sich nur mit etwas, das die Beobachtungen noch nicht zeigen, vor allem mit dem Tod der Geschädigten.
 
@@ -158,7 +158,7 @@ Abbildung~\ref{fig:T} zeigt drei mögliche Wahrheiten:
 
 \subsection{So würden wir \texorpdfstring{$T$}{T} festlegen}
 \begin{enumerate}\setlength{\itemsep}{0em}
-\item \textbf{Untergrenze:} über dem ältesten offenen Schaden, mit Abstand zu den letzten Zahlungen im Pool und möglichst nicht unter der Untergrenze aus den Daten. In den Beispieldaten führt beides (Jahr~53 und 53 bis 95) zu $T\ge55$. Der Best Estimate steigt dadurch von 87,9 auf 89,5~Mio.\ ($T=55$) oder 93,0~Mio.\ ($T=60$).
+\item \textbf{Untergrenze:} über dem ältesten offenen Schaden, mit Abstand zu den letzten Zahlungen im Pool und möglichst nicht unter der Untergrenze aus den Daten. In den Beispieldaten führt beides (Jahr~53 und 52 bis 95) zu etwa $T\ge55$. Der Best Estimate steigt dadurch von 87,9 auf 89,5~Mio.\ ($T=55$) oder 93,0~Mio.\ ($T=60$).
 \item \textbf{Fachliche Begründung:} Wie alt sind die Schwerverletzten beim Übergang in den Tail, wie lange leben sie voraussichtlich, enden Zahlungen mit dem Rentenalter? Dafür braucht man echte Sterbetafeln und Schadenakten. Die Sterbetafel in den Beispieldaten ist ein Platzhalter und taugt dafür nicht.
 \item \textbf{Einmal festlegen und beibehalten}, wie es auch der DAV-Bericht empfiehlt, sonst vermischen sich Abwicklungsergebnis und Annahme.
 \item \textbf{Offenlegen:} den Best Estimate auch für $T+10$ und $T+20$ zeigen. In den Beispieldaten sind es für $T=60$ / $70$ / $80$ rund 93 / 101 / 110~Mio.
