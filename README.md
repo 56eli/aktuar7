@@ -13,7 +13,7 @@ Wie wählt man Anzahl und Einteilung der Reserveklassen, den Übergang zum Tail 
 | Einteilung | Grenze in der Mitte zwischen den mittleren Reserven der Nachbarklassen: `classes_optimal()` (gute Näherung, kein strenges Optimum) | klein gegenüber „gleiches Reservevolumen“ |
 | Tailbeginn | sobald die Zahlung je Reserve nicht mehr deutlich fällt, etwa Jahr 8 bis 13, spätestens 17 | klein |
 | Tailende | **aus den Daten nicht optimal bestimmbar**, nur eine ungefähre Untergrenze. Fachlich begründen; 50 bis 60 ist vertretbar | groß: T = 60 statt 50 gibt +6 %, T = 70 +15 % |
-| Sonderschäden | Abwägung, ob man sie auch aus den **Pools** nimmt (die Vignette lässt sie drin): ohne sie ist die Summe meist etwas genauer, aber die größten übrigen Schäden werden um 10 bis 12 % unterschätzt. Wirkung immer ausweisen; hier ist ohne gerechnet | groß: 82,2 statt 87,9 Mio. |
+| Sonderschäden | Abwägung, ob man sie auch aus den **Pools** nimmt (die Vignette lässt sie drin): ohne sie ist die Summe meist etwas genauer, aber die größten übrigen Schäden werden stärker unterschätzt (Simulation: 10 bis 15 %, bei Dauerzahlungen rund 30 %). Wirkung immer ausweisen; hier ist ohne gerechnet | groß: 82,2 statt 87,9 Mio. |
 
 Nicht untersucht: Rückversicherung, Renten und Spätschäden. Geprüft an einem einzigen Datensatz und an künstlichen Beständen, die ihm nachgebildet sind.
 
