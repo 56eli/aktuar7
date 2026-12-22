@@ -35,7 +35,8 @@ tail_f <- function(d, s, eot) pmin(1, pmax(0, 1 - (d - s) / (eot - s + 1)))
 #' weil die Poolzeilen indexiert sind. Für Beträge wie von sicr() in [be_per_claim()] `level` angeben.
 #' @param rows Ausgabe von [pool_rows()], @param growth 1 + künftige Inflation, @param w Gewicht je Zeile (Bootstrap)
 #' @param fill FALSE: leerer Pool = Zahlung 0, Klasse bleibt (wie sicr). TRUE: leerer Pool vor dem Tail bekommt die
-#'   Zeilen des nächstgelegenen Jahres der Klasse, notfalls den Tailpool.
+#'   Zeilen des nächstgelegenen Jahres der Klasse vor dem Tail; nur wenn es keines gibt, den Tailpool. Ein leerer Tailpool
+#'   bleibt leer: Zahlungen aus den ersten Jahren sind viel höher und würden sonst bis zum Tailende weiterlaufen.
 #' @param ratio FALSE: Tailzahlungen einzeln durch den Tailfaktor teilen und mitteln (wie sicr). TRUE: Summe der
 #'   Zahlungen durch Summe der Tailfaktoren (nur zum Vergleich, siehe Paper Abschnitt 5).
 #' @returns Liste: V[Klasse + 1, d] = Best Estimate eines Schadens, der im Jahr d steht; n = Poolgrößen;
@@ -63,8 +64,9 @@ sicr_be <- function(rows, reserve_classes, start_of_tail, end_of_tail, growth = 
    for (cc in which(n == 0)) {
       kk <- (cc - 1L) %% K + 1L; col <- (cc - 1L) %/% K + 1L
       from <- NA
-      if (fill) {
-         full <- which(count[kk + (seq_len(D) - 1L) * K] > 0)
+      if (fill && col < D) {                  # col == D ist der Tailpool
+         full <- which(count[kk + (seq_len(D - 1L) - 1L) * K] > 0)
+         if (!length(full) && count[kk + (D - 1L) * K] > 0) full <- D
          if (length(full)) from <- kk + (full[which.min(abs(full - col))] - 1L) * K
       }
       if (is.na(from)) { P[cc, kk] <- 1; n[cc] <- 1 } else { P[cc, ] <- P[from, ]; mu[cc] <- mu[from]; n[cc] <- count[from] }
@@ -171,26 +173,39 @@ claim_weights <- function(rows) {
 #' Klassen werden quadratisch zusammengefasst, gewichtet mit dem Reservevolumen, damit sie sich nicht gegenseitig aufheben.
 #' Die Schwelle ist sqrt(2) * cv * sqrt(1 / n + 1 / n_später): Satz 4 gilt für die wahre Abweichung, die beobachtete enthält
 #' zusätzlich Zufall (Herleitung im Paper, Abschnitt 4).
+#' Die Prüfung trennt schwach: Bei Beständen wie den Beispieldaten besteht auch ein Jahr, in dem die Zahlung je Reserve noch
+#' deutlich höher ist, in etwa der Hälfte der Fälle. TRUE heißt nur "kein Widerspruch", nicht "geeignet" (analyse/tailpruefung.R).
 #' @returns data.frame je Jahr: rows = Zeilen (offene Klassen); pooled = Zahlung je Reserve im Jahr gegen Jahre ab d + 1 minus 1,
-#'   über alle Klassen, nur zur Information; deviation und tolerance = relative Abweichung und Schwelle über die Klassen;
-#'   tail_ok = deviation < tolerance in diesem Jahr und in der Summe der Quadrate ab diesem Jahr. Einzelne spätere Jahre dürfen
-#'   darüber liegen, das kommt durch Zufall vor. NA (mit Warnung), wenn das Jahr nicht prüfbar ist, weil es dort oder danach
-#'   zu wenige Zeilen gibt; solche Jahre zählen für die früheren nicht mit. Trefferquote: analyse/tailpruefung.R.
+#'   über alle Klassen, nur zur Information; deviation und tolerance = relative Abweichung und Schwelle über die prüfbaren Klassen;
+#'   unchecked = Nummern der Klassen, die nicht prüfbar sind: ab diesem Jahr ohne Zeilen (der Tailpool wäre leer, sicr zahlt dann
+#'   nichts) oder ohne Zeilen bzw. Zahlungen in den Jahren danach (kein Vergleich möglich);
+#'   tail_ok = FALSE, wenn deviation >= tolerance in diesem Jahr oder in der Summe der Quadrate ab diesem Jahr. Einzelne spätere
+#'   Jahre dürfen darüber liegen, das kommt durch Zufall vor. Sonst NA (mit Warnung), wenn eine Klasse oder das ganze Jahr nicht
+#'   prüfbar ist, und TRUE nur, wenn alle Klassen geprüft sind. Nicht prüfbare Jahre und Klassen zählen für die früheren Jahre nicht mit.
 start_of_tail_table <- function(rows, reserve_classes, end_of_tail, years = 4:20) {
    r <- rows[rows$R >= 1 & rows$d <= end_of_tail, ]; r$k <- findInterval(r$R, reserve_classes)
    out <- do.call(rbind, lapply(sort(years), function(y) {
       l <- r[r$d >= y, ]; l$f <- l$Z / tail_f(l$d, y, end_of_tail); now <- l$d == y
-      if (!any(now) || all(now)) return(data.frame(d = y, rows = sum(now), pooled = NA, deviation = NA, tolerance = NA))
-      g <- vapply(split(l, l$k), function(x) { i <- x$d == y
-         c(vol = sum(x$R[i]), delta = mean(x$f[i]) / mean(x$f[!i]) - 1, se = sd(x$f) / mean(x$f) * sqrt(1 / sum(i) + 1 / sum(!i))) }, numeric(3))
-      g <- g[, colSums(!is.finite(g)) == 0, drop = FALSE]; total <- function(x) sqrt(sum((g["vol", ] * x)^2)) / sum(g["vol", ])
+      if (!any(now) || all(now)) return(data.frame(d = y, rows = sum(now), pooled = NA, deviation = NA, tolerance = NA, unchecked = "alle"))
+      g <- vapply(seq_along(reserve_classes), function(k) { x <- l[l$k == k, ]; i <- x$d == y
+         if (nrow(x) && !any(i)) return(c(vol = 0, delta = 0, se = 0))           # eigener Pool leer, Tailpool nicht: nichts zu vergleichen
+         a <- mean(x$f[i]); b <- mean(x$f[!i])                                   # NaN, wenn es keine Zeilen gibt
+         if (isTRUE(a == 0 && b == 0)) return(c(vol = sum(x$R[i]), delta = 0, se = 0))
+         if (is.na(b) || b <= 0) return(c(vol = NA, delta = NA, se = NA))
+         c(vol = sum(x$R[i]), delta = a / b - 1, se = sd(x$f) / mean(x$f) * sqrt(1 / sum(i) + 1 / sum(!i))) }, numeric(3))
+      bad <- colSums(!is.finite(g)) > 0
+      g <- g[, !bad, drop = FALSE]; total <- function(x) sqrt(sum((g["vol", ] * x)^2)) / sum(g["vol", ])
       data.frame(d = y, rows = sum(now), pooled = sum(l$Z[now]) / sum(l$R[now]) / (sum(l$f[!now]) / sum(l$R[!now])) - 1,
-                 deviation = total(g["delta", ]), tolerance = sqrt(2) * total(g["se", ]))
+                 deviation = total(g["delta", ]), tolerance = sqrt(2) * total(g["se", ]), unchecked = paste(which(bad), collapse = ", "))
    }))
-   ok <- out$deviation < out$tolerance; none <- is.na(ok)
+   none <- is.na(out$deviation); part <- !none & out$unchecked != ""
    if (any(none)) warning("nicht prüfbar, zu wenige Zeilen: Jahr ", paste(out$d[none], collapse = ", "))
+   if (any(part)) warning("nicht alle Klassen prüfbar (Tailpool leer oder später keine Zahlungen): ",
+      paste0("Klasse ", unique(out$unchecked[part]), " im Jahr ", vapply(unique(out$unchecked[part]), function(u)
+         paste(out$d[part & out$unchecked == u], collapse = ", "), ""), collapse = "; "))
    excess <- ifelse(none, 0, out$deviation^2 - out$tolerance^2)
-   out$tail_ok <- ifelse(none, NA, ok & rev(cumsum(rev(excess))) < 0)
+   ok <- out$deviation < out$tolerance & rev(cumsum(rev(excess))) < 0
+   out$tail_ok <- ifelse(none | (ok & part), NA, ok)
    out
 }
 

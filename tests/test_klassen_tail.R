@@ -35,6 +35,21 @@ i <- q$d == 6; q$Z[i] <- q$Z[i] * ifelse(q$R[i] == 100, 6, .5); z <- start_of_ta
 ok(abs(z$pooled[3]) < .05 && !any(z$tail_ok[1:3]), "tail_ok: Abweichungen der Klassen heben sich nicht auf")
 z2 <- suppressWarnings(start_of_tail_table(q, c(1, 500), 1000, 4:20)); ok(identical(z2$tail_ok[1:5], z$tail_ok) && all(is.na(z2$tail_ok[6:17])), "Jahre ohne Daten sind NA und ändern die früheren nicht")
 ok(inherits(tryCatch(start_of_tail_table(q, c(1, 500), 1000, 4:20), warning = identity), "warning"), "start_of_tail_table warnt bei Jahren ohne Daten")
+# nicht prüfbare Klassen: gemeldet, NA statt TRUE, aber ein Verstoß der übrigen Klassen bleibt FALSE
+q <- data.frame(id = 1:8000, d = rep(2:9, 1000), R = rep(c(100, 1000), each = 4000)); q$Z <- .1 * q$R * rep(c(.5, 1.5), each = 8) * tail_f(q$d, 2, 1000)      # Jahresmittel exakt gleich
+stt <- function(q, rc = c(1, 500)) suppressWarnings(start_of_tail_table(q, rc, 1000, 4:8)); oben <- q$R == 1000
+z <- stt(q); ok(all(z$unchecked == "") && all(z$tail_ok), "alle Klassen prüfbar: tail_ok = TRUE, unchecked leer")
+z <- stt(q[!(oben & q$d > 6), ]); ok(identical(z$unchecked, c("", "", "2", "2", "2")) && identical(z$tail_ok, c(TRUE, TRUE, NA, NA, NA)), "oberste Klasse ohne spätere Zeilen oder mit leerem Tailpool: NA")
+q2 <- q; q2$Z[oben & q$d > 6] <- 0; z <- stt(q2); ok(z$unchecked[3] == "2" && !isTRUE(z$tail_ok[3]) && all(z$unchecked[4:5] == "") && all(z$tail_ok[4:5]), "Klasse zahlt später nicht mehr: nicht prüfbar; zahlt sie auch im Jahr nicht: prüfbar")
+z <- stt(q[!(oben & q$d == 6), ]); ok(z$unchecked[3] == "" && isTRUE(z$tail_ok[3]), "nur der eigene Pool ist leer: kein Hindernis für den Tail")
+q2 <- q[!(oben & q$d > 5), ]; i <- q2$d == 6; q2$Z[i] <- 6 * q2$Z[i]; z <- stt(q2); ok(z$unchecked[3] == "2" && identical(z$tail_ok[3], FALSE), "Verstoß einer prüfbaren Klasse bleibt FALSE")
+w <- tryCatch(start_of_tail_table(q[!(oben & q$d > 6), ], c(1, 500), 1000, 4:8), warning = conditionMessage); ok(is.character(w) && grepl("Klasse 2 im Jahr 6, 7, 8", w, fixed = TRUE), "Warnung nennt Klasse und Jahre")
+# fill: Reihenfolge nächstes Jahr vor dem Tail, dann Tailpool; ein leerer Tailpool bleibt leer
+q <- data.frame(id = 1:30, d = rep(c(2, 4, 8), each = 10), R = 100, Z = rep(c(50, 30, 1), each = 10), X = 100); zahl <- function(q, fill) sicr_be(q, 1, 7, 50, fill = fill)$pay[2, 2:7]
+tl <- 1 / tail_f(8, 7, 50); ok(all.equal(zahl(q, TRUE), c(50, 50, 30, 30, 30, tl)), "fill: nächstgelegenes Jahr vor dem Tail, nicht der Tailpool")
+ok(all.equal(zahl(q, FALSE), c(50, 0, 30, 0, 0, tl)), "ohne fill: leerer Pool zahlt nichts (wie sicr)")
+ok(all.equal(zahl(q[q$d == 8, ], TRUE), rep(tl, 6)), "fill: ohne Jahr vor dem Tail der Tailpool")
+ok(all(sicr_be(q[q$d < 7, ], 1, 7, 50, fill = TRUE)$pay[2, 7:50] == 0), "fill: leerer Tailpool bleibt leer")
 # Tailende mit sehr wenigen Schäden
 q <- data.frame(id = 1:4, d = c(17, 18, 20, 25), R = 1e5, Z = c(4e3, 3e3, 2e3, 1e3)); z <- suppressWarnings(end_of_tail_evidence(q, 17, 2000))
 ok(is.finite(z$estimate) && !is.na(z$lower), "end_of_tail_evidence bricht bei wenigen Schäden nicht ab")
