@@ -14,7 +14,7 @@ ev <- do.call(rbind, lapply(list(2014:2023, 1990:2023), function(j) do.call(rbin
    r <- pool_rows(ecd, j); r <- r[!r$id %in% special, ]; e <- end_of_tail_evidence(r, s, 10000)
    data.frame(jahre = paste(range(j), collapse = "-"), s, T = e$estimate, unten95 = e$lower) }))))
 write.csv(ev, "analyse/ergebnisse/tailende_daten.csv", row.names = FALSE); print(ev)
-# 3. Satz 4: Wie stark hängt der Tailwert an T?
+# 3. Satz 5: Wie stark hängt der Tailwert an T?
 t <- rows[rows$d >= 17 & rows$d <= 50 & rows$R >= 1 & !rows$id %in% special, ]; kap <- sum(t$X) / sum(t$R)
 Ts <- c(40, 50, 60, 70, 80, 100)
 w <- data.frame(T = Ts, real = tail_value(Ts, 17, kap), mit_inflation = tail_value(Ts, 17, kap * growth),

@@ -7,10 +7,11 @@
 
 #' Poolzeilen aus extended_claims_data (Ausgabe von prepare_data())
 #'
+#' @param exclude Claim_ids, die nicht in die Pools sollen (Sonderschäden). sicr nimmt sie nicht von selbst heraus.
 #' @returns data.frame: id, cal, d (Entwicklungsjahr), R (Eingangsreserve), Z (Zahlung), X (Reserve am Jahresende), indexiert.
-pool_rows <- function(extended_claims_data, years_for_pools) {
+pool_rows <- function(extended_claims_data, years_for_pools, exclude = NULL) {
    e <- extended_claims_data
-   e <- e[e$Calendar_year %in% years_for_pools & e$Dev_year_since_large >= 2, ]
+   e <- e[e$Calendar_year %in% years_for_pools & e$Dev_year_since_large >= 2 & !e$Claim_id %in% exclude, ]
    data.frame(id = e$Claim_id, cal = e$Calendar_year, d = e$Dev_year_since_large, R = e$Ind_entry_cl_reserve,
               Z = e$Ind_cl_payment_cal, X = e$Ind_cl_reserve)
 }
@@ -89,32 +90,38 @@ be_per_claim <- function(fit, claims) {
 
 #' Klassen mit gleichem Reservevolumen der offenen Schäden (Praxis laut DAV-Bericht 2025)
 classes_volume <- function(reserves, K) {
-   r <- sort(reserves[reserves >= 1]); v <- cumsum(r) / sum(r)
+   r <- sort(reserves[reserves >= 1]); stopifnot("keine offenen Reserven" = length(r) > 0); v <- cumsum(r) / sum(r)
    unique(c(1, vapply(seq_len(K - 1) / K, function(q) r[which(v > q)[1]], 0)))
 }
 
 
 #' Klassen mit gleich vielen offenen Schäden
 classes_count <- function(reserves, K) {
-   unique(c(1, unname(quantile(reserves[reserves >= 1], seq_len(K - 1) / K, type = 1))))
+   r <- reserves[reserves >= 1]; stopifnot("keine offenen Reserven" = length(r) > 0)
+   unique(c(1, unname(quantile(r, seq_len(K - 1) / K, type = 1))))
 }
 
 
-#' Optimale Klassen bei gegebener Anzahl K (Satz 1), durch dynamische Programmierung (Fisher 1958)
+#' Klassen mit kleinster Streuung bei gegebener Anzahl K (Satz 2), durch dynamische Programmierung (Fisher 1958)
 #'
 #' Minimiert sum(w * (R - m_k)^2) mit w = R^(-2 * lambda) und dem gewichteten Klassenmittel m_k.
+#' Ein Pool von sicr verwendet das ungewichtete Mittel, für lambda > 0 ist das Kriterium deshalb eine Näherung (Paper 3.2).
 #' @param lambda 0: absoluter Fehler (große Schäden bestimmen alles), 0.5: dazwischen, 1: relativer Fehler.
 #' @param min_n kleinste Zahl von Poolzeilen je Klasse, @param grid Zahl der Stützstellen
-#' @returns Untergrenzen der Klassen, erste = 1. Attribut loss = Verlust für 1..K Klassen, alle = Grenzen für 1..K.
-classes_optimal <- function(reserves, K, lambda = 0.5, min_n = 20, grid = 300) {
+#' @param plain_mean TRUE: Streuung um das ungewichtete Klassenmittel, wie es ein Pool verwendet (zum Vergleich, analyse/kriterium.R)
+#' @returns Untergrenzen der Klassen, erste = 1; mit Warnung weniger als K Klassen, wenn min_n mehr nicht zulässt. Attribut loss = Verlust für 1..K Klassen, alle = Grenzen für 1..K.
+classes_optimal <- function(reserves, K, lambda = 0.5, min_n = 20, grid = 300, plain_mean = FALSE) {
    r <- sort(reserves[reserves >= 1]); N <- length(r)
+   stopifnot("keine offenen Reserven" = N > 0, "K muss eine ganze Zahl ab 1 sein" = K >= 1 && K == round(K))
    # Raster gleichabständig in log(R), jede Zelle ein Block
    br <- unique(findInterval(exp(seq(log(r[1]), log(r[N]), length.out = grid + 1)), r))
    ends <- unique(c(br[br >= 1 & br < N], N)); G <- length(ends)
    w <- r^(-2 * lambda)
-   S <- function(x) c(0, cumsum(x)[ends]); s0 <- S(w); s1 <- S(w * r); s2 <- S(w * r^2); nn <- c(0, ends)
+   S <- function(x) c(0, cumsum(x)[ends]); s0 <- S(w); s1 <- S(w * r); s2 <- S(w * r^2); sr <- S(r); nn <- c(0, ends)
    cost <- function(a, b) {                   # Blöcke a..b
-      v <- s2[b + 1] - s2[a] - (s1[b + 1] - s1[a])^2 / (s0[b + 1] - s0[a])
+      A0 <- s0[b + 1] - s0[a]; A1 <- s1[b + 1] - s1[a]
+      m <- if (plain_mean) (sr[b + 1] - sr[a]) / (nn[b + 1] - nn[a]) else A1 / A0
+      v <- s2[b + 1] - s2[a] - 2 * m * A1 + m^2 * A0
       ifelse(nn[b + 1] - nn[a] < min_n, Inf, pmax(v, 0))
    }
    L <- matrix(Inf, K, G); from <- matrix(NA_integer_, K, G)
@@ -129,16 +136,22 @@ classes_optimal <- function(reserves, K, lambda = 0.5, min_n = 20, grid = 300) {
       c(1, out) }
    alle <- lapply(seq_len(K), path)
    res <- alle[[max(which(!vapply(alle, is.null, NA)))]]
+   if (length(res) < K) warning("nur ", length(res), " statt ", K, " Klassen möglich (min_n = ", min_n, ")")
    attr(res, "loss") <- L[, G]; attr(res, "alle") <- alle
    res
 }
 
 
-#' Faustformel für die Zahl der Klassen (Satz 2)
+#' Faustformel für die Zahl der Klassen (Satz 3)
 #'
 #' @param n Schäden im Pool je Entwicklungsjahr, @param spread Verhältnis größte / kleinste relevante Reserve,
 #' @param cv Variationskoeffizient der künftigen Gesamtzahlung bei gegebener Reserve
 number_of_classes <- function(n, spread, cv = 1) (log(spread)^2 * n / (6 * cv^2))^(1 / 3)
+
+
+#' Verschiedene Schäden der obersten Klasse im Tail. Unter etwa 5: eine Klasse weniger nehmen (Paper Abschnitt 6).
+top_class_claims <- function(rows, reserve_classes, start_of_tail, end_of_tail)
+   length(unique(rows$id[rows$R >= max(reserve_classes) & rows$d >= start_of_tail & rows$d <= end_of_tail]))
 
 
 #' Bootstrap-Gewichte über ganze Schäden
@@ -148,14 +161,15 @@ claim_weights <- function(rows) {
 }
 
 
-#' Lohnt sich im Jahr d noch ein eigener Pool? (Satz 3)
+#' Lohnt sich im Jahr d noch ein eigener Pool? (Satz 4)
 #'
 #' Vergleicht je Klasse und Jahr die Abweichung der mittleren Zahlung vom Tailniveau mit dem Zufallsfehler des Jahrespools.
 #' @returns data.frame je Jahr: Zeilen (offene Klassen), tolerance = zufällige relative Schwankung cv / sqrt(n), nach
-#'   Reservevolumen über die Klassen gemittelt; deviation = Zahlung je Reserve im Jahr gegen Jahre ab d + 1 minus 1.
+#'   Reservevolumen über die Klassen gemittelt; deviation = Zahlung je Reserve im Jahr gegen Jahre ab d + 1 minus 1;
+#'   tail_ok = |deviation| < tolerance in diesem und allen späteren Jahren der Tabelle.
 start_of_tail_table <- function(rows, reserve_classes, end_of_tail, years = 4:20) {
    r <- rows[rows$R >= 1 & rows$d <= end_of_tail, ]; r$k <- findInterval(r$R, reserve_classes)
-   do.call(rbind, lapply(years, function(y) {
+   out <- do.call(rbind, lapply(sort(years), function(y) {
       l <- r[r$d >= y, ]; g <- split(l, l$k); now <- r[r$d == y, ]
       f <- function(x) x$Z / tail_f(x$d, y, end_of_tail)
       cv <- vapply(g, function(x) sd(f(x)) / mean(f(x)), 0); n <- vapply(g, function(x) sum(x$d == y), 0)
@@ -164,10 +178,13 @@ start_of_tail_table <- function(rows, reserve_classes, end_of_tail, years = 4:20
       data.frame(d = y, rows = nrow(now), tolerance = sum((vol * cv / sqrt(n))[use]) / sum(vol[use]),
                  deviation = sum(now$Z) / sum(now$R) / (sum(f(later)) / sum(later$R)) - 1)
    }))
+   ok <- abs(out$deviation) < out$tolerance
+   out$tail_ok <- rev(cumprod(rev(ok %in% TRUE))) == 1
+   out
 }
 
 
-#' Wert einer Tailzahlung von 1 bis zum Tailende, wenn die Restreserve je Jahr auf kappa sinkt (Satz 4)
+#' Wert einer Tailzahlung von 1 bis zum Tailende, wenn die Restreserve je Jahr auf kappa sinkt (Satz 5)
 tail_value <- function(end_of_tail, s, kappa) vapply(end_of_tail, function(T) sum(tail_f(s:T, s, T) * kappa^(0:(T - s))), 0)
 
 
@@ -175,6 +192,7 @@ tail_value <- function(end_of_tail, s, kappa) vapply(end_of_tail, function(T) su
 #'
 #' Gerade durch Zahlung / Reserve ab Jahr s, Nullstelle = T + 1. Bootstrap über Schäden.
 #' @returns estimate (Inf, wenn die Quote nicht fällt) und lower = untere Grenze (einseitig, `level`).
+#'   Die Grenze gilt nur näherungsweise: bei level = 0.95 hielt sie in der Simulation in 92 bis 95 % der Bestände (analyse/abdeckung.R).
 end_of_tail_evidence <- function(rows, s, B = 5000, level = 0.95) {
    r <- rows[rows$R >= 1 & rows$d >= s, ]; x <- r$d - s
    ids <- unique(r$id); i <- match(r$id, ids); n <- length(ids)

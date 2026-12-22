@@ -1,4 +1,5 @@
 # Rückvergleich ohne Zukunftswissen: Stichtage 2003..2018, Pools aus den 10 Jahren davor, Zahlungen der nächsten 5 Jahre.
+# Sonderschäden bleiben drin: an den früheren Stichtagen waren sie noch nicht als solche bekannt.
 source("analyse/daten.R"); h <- 5
 hist <- pool_rows(ecd, 1989:last)
 # Erwartete (indexierte) Zahlungen der nächsten h Jahre je Schaden
@@ -22,9 +23,12 @@ ein <- function(t) {
    cfg <- c(lapply(setNames(1:14, paste0("opt_K", 1:14)), function(K) list(alle[[K]], 17, 50)),
             lapply(setNames(1:14, paste0("vol_K", 1:14)), function(K) list(classes_volume(op, K), 17, 50)),
             lapply(setNames(c(6, 8, 10, 12, 14, 17, 20, 24), paste0("s", c(6, 8, 10, 12, 14, 17, 20, 24))), function(s) list(alle[[6]], s, 50)))
-   do.call(rbind, lapply(names(cfg), function(k) { v <- vor(cfg[[k]][[1]], cfg[[k]][[2]], cfg[[k]][[3]], r, cl)
+   regeln <- c(names(cfg), "null")       # null: Prognose 0 für jeden Schaden, als Maßstab für abs und sq
+   do.call(rbind, lapply(regeln, function(k) { v <- if (k == "null") numeric(nrow(cl)) else vor(cfg[[k]][[1]], cfg[[k]][[2]], cfg[[k]][[3]], r, cl)
       data.frame(t, regel = k, ist = sum(ist), soll = sum(v), ist_top = sum(ist[top]), soll_top = sum(v[top]),
                  abs = sum(abs(v - ist)), sq = sum((v - ist)^2)) }))
 }
 x <- do.call(rbind, mclapply(2003:2018, ein, mc.cores = detectCores()))
 write.csv(x, "analyse/ergebnisse/rueckvergleich.csv", row.names = FALSE)
+a <- aggregate(cbind(ist, soll, ist_top, soll_top, abs, sq) ~ regel, x, sum)
+print(data.frame(regel = a$regel, summe = a$soll / a$ist - 1, gross = a$soll_top / a$ist_top - 1, abs = a$abs / a$ist, rmse = sqrt(a$sq) / 1e6), digits = 3)
