@@ -31,7 +31,8 @@ tail_f <- function(d, s, eot) pmin(1, pmax(0, 1 - (d - s) / (eot - s + 1)))
 
 #' Exakter Best Estimate je Klasse und Entwicklungsjahr, ohne Simulation
 #'
-#' Entspricht dem Erwartungswert der Schadenzahlungen (ohne Renten) von sicr.
+#' Entspricht dem Erwartungswert der Schadenzahlungen (ohne Renten) von sicr, aber im Preisniveau des Indexjahrs (index_year),
+#' weil die Poolzeilen indexiert sind. Für Beträge wie von sicr() in [be_per_claim()] `level` angeben.
 #' @param rows Ausgabe von [pool_rows()], @param growth 1 + künftige Inflation, @param w Gewicht je Zeile (Bootstrap)
 #' @param fill FALSE: leerer Pool = Zahlung 0, Klasse bleibt (wie sicr). TRUE: leerer Pool vor dem Tail bekommt die
 #'   Zeilen des nächstgelegenen Jahres der Klasse, notfalls den Tailpool.
@@ -81,10 +82,13 @@ sicr_be <- function(rows, reserve_classes, start_of_tail, end_of_tail, growth = 
 
 
 #' Best Estimate je Schaden des Bestands
-be_per_claim <- function(fit, claims) {
+#'
+#' @param level Preisniveau des letzten Kalenderjahrs gegenüber dem Indexjahr: indices$Transition_factor in der Zeile
+#'   Calendar_year == last_orig_year. Nur damit sind es die Beträge von sicr(). Mit 1 bleibt es beim Preisniveau des Indexjahrs.
+be_per_claim <- function(fit, claims, level = 1) {
    v <- numeric(nrow(claims)); ok <- claims$d < fit$end_of_tail
    v[ok] <- fit$V[cbind(findInterval(claims$R[ok], fit$reserve_classes) + 1L, claims$d[ok])]
-   v
+   v * level
 }
 
 
@@ -163,23 +167,30 @@ claim_weights <- function(rows) {
 
 #' Lohnt sich im Jahr d noch ein eigener Pool? (Satz 4)
 #'
-#' Vergleicht je Klasse und Jahr die Abweichung der mittleren Zahlung vom Tailniveau mit dem Zufallsfehler des Jahrespools.
-#' @returns data.frame je Jahr: Zeilen (offene Klassen), tolerance = zufällige relative Schwankung cv / sqrt(n), nach
-#'   Reservevolumen über die Klassen gemittelt; deviation = Zahlung je Reserve im Jahr gegen Jahre ab d + 1 minus 1;
-#'   tail_ok = |deviation| < tolerance in diesem und allen späteren Jahren der Tabelle.
+#' Vergleicht in jeder Klasse die mittlere Zahlung des Jahres d mit der aller Jahre ab d + 1 (Tailniveau). Die Abweichungen der
+#' Klassen werden quadratisch zusammengefasst, gewichtet mit dem Reservevolumen, damit sie sich nicht gegenseitig aufheben.
+#' Die Schwelle ist sqrt(2) * cv * sqrt(1 / n + 1 / n_später): Satz 4 gilt für die wahre Abweichung, die beobachtete enthält
+#' zusätzlich Zufall (Herleitung im Paper, Abschnitt 4).
+#' @returns data.frame je Jahr: rows = Zeilen (offene Klassen); pooled = Zahlung je Reserve im Jahr gegen Jahre ab d + 1 minus 1,
+#'   über alle Klassen, nur zur Information; deviation und tolerance = relative Abweichung und Schwelle über die Klassen;
+#'   tail_ok = deviation < tolerance in diesem Jahr und in der Summe der Quadrate ab diesem Jahr. Einzelne spätere Jahre dürfen
+#'   darüber liegen, das kommt durch Zufall vor. NA (mit Warnung), wenn das Jahr nicht prüfbar ist, weil es dort oder danach
+#'   zu wenige Zeilen gibt; solche Jahre zählen für die früheren nicht mit. Trefferquote: analyse/tailpruefung.R.
 start_of_tail_table <- function(rows, reserve_classes, end_of_tail, years = 4:20) {
    r <- rows[rows$R >= 1 & rows$d <= end_of_tail, ]; r$k <- findInterval(r$R, reserve_classes)
    out <- do.call(rbind, lapply(sort(years), function(y) {
-      l <- r[r$d >= y, ]; g <- split(l, l$k); now <- r[r$d == y, ]
-      f <- function(x) x$Z / tail_f(x$d, y, end_of_tail)
-      cv <- vapply(g, function(x) sd(f(x)) / mean(f(x)), 0); n <- vapply(g, function(x) sum(x$d == y), 0)
-      vol <- vapply(g, function(x) sum(x$R[x$d == y]), 0); use <- n > 0 & is.finite(cv) & cv > 0
-      later <- r[r$d > y, ]
-      data.frame(d = y, rows = nrow(now), tolerance = sum((vol * cv / sqrt(n))[use]) / sum(vol[use]),
-                 deviation = sum(now$Z) / sum(now$R) / (sum(f(later)) / sum(later$R)) - 1)
+      l <- r[r$d >= y, ]; l$f <- l$Z / tail_f(l$d, y, end_of_tail); now <- l$d == y
+      if (!any(now) || all(now)) return(data.frame(d = y, rows = sum(now), pooled = NA, deviation = NA, tolerance = NA))
+      g <- vapply(split(l, l$k), function(x) { i <- x$d == y
+         c(vol = sum(x$R[i]), delta = mean(x$f[i]) / mean(x$f[!i]) - 1, se = sd(x$f) / mean(x$f) * sqrt(1 / sum(i) + 1 / sum(!i))) }, numeric(3))
+      g <- g[, colSums(!is.finite(g)) == 0, drop = FALSE]; total <- function(x) sqrt(sum((g["vol", ] * x)^2)) / sum(g["vol", ])
+      data.frame(d = y, rows = sum(now), pooled = sum(l$Z[now]) / sum(l$R[now]) / (sum(l$f[!now]) / sum(l$R[!now])) - 1,
+                 deviation = total(g["delta", ]), tolerance = sqrt(2) * total(g["se", ]))
    }))
-   ok <- abs(out$deviation) < out$tolerance
-   out$tail_ok <- rev(cumprod(rev(ok %in% TRUE))) == 1
+   ok <- out$deviation < out$tolerance; none <- is.na(ok)
+   if (any(none)) warning("nicht prüfbar, zu wenige Zeilen: Jahr ", paste(out$d[none], collapse = ", "))
+   excess <- ifelse(none, 0, out$deviation^2 - out$tolerance^2)
+   out$tail_ok <- ifelse(none, NA, ok & rev(cumsum(rev(excess))) < 0)
    out
 }
 
@@ -191,15 +202,19 @@ tail_value <- function(end_of_tail, s, kappa) vapply(end_of_tail, function(T) su
 #' Was sagen die Daten über das Tailende? (Abschnitt 5)
 #'
 #' Gerade durch Zahlung / Reserve ab Jahr s, Nullstelle = T + 1. Bootstrap über Schäden.
+#' Ziehungen ohne brauchbare Gerade (alle Zeilen in einem Jahr) zählen nicht mit; bei mehr als 5 % davon kommt eine Warnung.
 #' @returns estimate (Inf, wenn die Quote nicht fällt) und lower = untere Grenze (einseitig, `level`).
 #'   Die Grenze gilt nur näherungsweise: bei level = 0.95 hielt sie in der Simulation in 92 bis 95 % der Bestände (analyse/abdeckung.R).
 end_of_tail_evidence <- function(rows, s, B = 5000, level = 0.95) {
    r <- rows[rows$R >= 1 & rows$d >= s, ]; x <- r$d - s
+   if (length(unique(x)) < 2) stop("ab Jahr ", s, " gibt es offene Schäden in weniger als zwei Entwicklungsjahren")
    ids <- unique(r$id); i <- match(r$id, ids); n <- length(ids)
    M <- rowsum(cbind(r$R, r$R * x, r$R * x^2, r$Z, r$Z * x), i, reorder = FALSE)   # Regression von Z/R auf x, Gewicht R
    T <- function(w) { m <- colSums(w * M); den <- m[1] * m[3] - m[2]^2
+      if (den <= 1e-9 * m[1] * m[3]) return(NA_real_)
       b <- (m[1] * m[5] - m[2] * m[4]) / den; a <- (m[4] - b * m[2]) / m[1]
       if (a <= 0) NA else if (b >= 0) Inf else s - 1 - a / b }
    bs <- replicate(B, T(tabulate(sample.int(n, replace = TRUE), n)))
+   if (mean(is.na(bs)) > .05) warning("zu wenige Schäden ab Jahr ", s, ": ", round(100 * mean(is.na(bs))), " % der Ziehungen unbrauchbar")
    list(estimate = unname(T(rep(1, n))), lower = unname(quantile(bs, 1 - level, na.rm = TRUE, type = 1)))
 }

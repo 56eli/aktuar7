@@ -28,14 +28,24 @@ e <- data.frame(Claim_id = c("a", "b", "b"), Calendar_year = 2020:2022, Dev_year
 ok(identical(pool_rows(e, 2020:2022, "a")$id, c("b", "b")) && nrow(pool_rows(e, 2020:2022)) == 3, "pool_rows: exclude")
 ok(top_class_claims(pool_rows(e, 2020:2022), c(1, 5), 3, 50) == 1 && top_class_claims(pool_rows(e, 2020:2022), c(1, 6), 3, 50) == 0, "top_class_claims zählt Schäden, nicht Zeilen")
 set.seed(2); q <- data.frame(id = 1:4000, cal = 1, d = rep(2:9, 500), R = 100, X = 100); q$Z <- ifelse(q$d == 6, 30, 10) * tail_f(q$d, 2, 1000) * runif(4000, .9, 1.1)
-z <- start_of_tail_table(q, 1, 1000, 4:8); ok(identical(z$tail_ok, c(FALSE, FALSE, FALSE, TRUE, TRUE)), "tail_ok: alle späteren Jahre müssen passen")
+z <- start_of_tail_table(q, 1, 1000, 4:8); ok(identical(z$tail_ok, c(FALSE, FALSE, FALSE, TRUE, TRUE)), "tail_ok: ein abweichendes Jahr sperrt den Tailbeginn davor")
+# zwei Klassen weichen im Jahr 6 entgegengesetzt ab, die Summe über beide nicht
+set.seed(3); q <- data.frame(id = 1:8000, d = rep(2:9, 1000), R = rep(c(100, 1000), each = 4000)); q$Z <- .1 * q$R * runif(8000, .5, 1.5) * tail_f(q$d, 2, 1000)
+i <- q$d == 6; q$Z[i] <- q$Z[i] * ifelse(q$R[i] == 100, 6, .5); z <- start_of_tail_table(q, c(1, 500), 1000, 4:8)
+ok(abs(z$pooled[3]) < .05 && !any(z$tail_ok[1:3]), "tail_ok: Abweichungen der Klassen heben sich nicht auf")
+z2 <- suppressWarnings(start_of_tail_table(q, c(1, 500), 1000, 4:20)); ok(identical(z2$tail_ok[1:5], z$tail_ok) && all(is.na(z2$tail_ok[6:17])), "Jahre ohne Daten sind NA und ändern die früheren nicht")
+ok(inherits(tryCatch(start_of_tail_table(q, c(1, 500), 1000, 4:20), warning = identity), "warning"), "start_of_tail_table warnt bei Jahren ohne Daten")
+# Tailende mit sehr wenigen Schäden
+q <- data.frame(id = 1:4, d = c(17, 18, 20, 25), R = 1e5, Z = c(4e3, 3e3, 2e3, 1e3)); z <- suppressWarnings(end_of_tail_evidence(q, 17, 2000))
+ok(is.finite(z$estimate) && !is.na(z$lower), "end_of_tail_evidence bricht bei wenigen Schäden nicht ab")
+ok(fehler(end_of_tail_evidence(q[1, ], 17)) && fehler(end_of_tail_evidence(q, 30)), "end_of_tail_evidence: verständlicher Fehler ohne Tailzeilen")
 # Abgleich mit sicr. Mit SICR_TEST=pflicht (CI) ist ein fehlendes sicr ein Fehler.
 da <- requireNamespace("sicr", quietly = TRUE)
 if (!da && Sys.getenv("SICR_TEST") == "pflicht") stop("sicr ist nicht installiert")
 if (!da) cat("ÜBERSPRUNGEN: Abgleich mit sicr, das Paket ist nicht installiert\n")
 if (da) {
    source("analyse/daten.R"); alle <- current_claims(ecd, last, first)
-   v <- be_per_claim(sicr_be(rows <- pool_rows(ecd, years), rc_vig, 17, 50, growth), alle) * level
+   v <- be_per_claim(sicr_be(rows <- pool_rows(ecd, years), rc_vig, 17, 50, growth), alle, level)
    l <- generate_claims_list(ecd, first, last); h <- generate_history_per_claim(ecd, "Cl_payment_cal", first, last)
    p <- generate_pools(ecd, rc_vig, years, 17, 50, -Inf, Inf, pool_of_annuities_xmpl)
    arg <- list(large_claims_list = l, first_orig_year = first, last_orig_year = last, pools = p, indices = indices_xmpl, history = h, progress = FALSE, summary = FALSE)
